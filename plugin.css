@@ -18,19 +18,15 @@
   margin-bottom: 12px;
 }
 .tel-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
   min-height: 32px;
 }
 .tel-bar > div:empty,
 .tel-head > div:empty {
   display: none;
-}
-.tel-bar > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.tel-bar > div + div:not(:empty) {
-  margin-left: 8px;
 }
 .tel-filter {
   flex: 1 1 200px;
@@ -711,8 +707,11 @@ button.tel-key:hover {
     max-width: none;
     margin-left: 0;
   }
-  .tel-bar > div + div:not(:empty) {
-    margin-left: 0;
+  .tel-bar {
+    flex-wrap: wrap;
+  }
+  .tel-bar > .tel-pills {
+    flex: 1;
   }
 }
 /* On a narrow panel the bar of a span stands below its name. */
@@ -839,7 +838,7 @@ button.tel-key:hover {
 .tel-part[aria-pressed='true']::before {
   content: '';
   position: absolute;
-  left: -10px;
+  left: -6px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -876,45 +875,6 @@ button.tel-key:hover {
     gap: 0 24px;
   }
 }
-/* On a phone the choices stand above, each group in a line that is pushed sideways. */
-@container tel (max-width: 760px) {
-  .tel-board {
-    flex-direction: column;
-    gap: 8px;
-  }
-  .tel-board > .tel-side {
-    display: grid;
-    flex: none;
-    gap: 4px;
-    padding: 0;
-  }
-  .tel-board > .tel-side > h2 {
-    display: none;
-  }
-  .tel-board .tel-parts {
-    display: flex;
-    gap: 4px;
-    margin: 0;
-    border: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tel-board .tel-part {
-    flex: none;
-    width: auto;
-    margin: 0;
-    padding-inline: 14px;
-    border: 1px solid var(--line);
-    border-radius: 99px;
-  }
-  .tel-board .tel-part[aria-pressed='true']::before {
-    display: none;
-  }
-  .tel-rest {
-    min-height: 0;
-  }
-}
-
 .tel-pills {
   display: flex;
   align-items: center;
@@ -923,6 +883,14 @@ button.tel-key:hover {
   flex: none;
   max-width: 100%;
   scrollbar-width: none;
+}
+.tel-bar > .tel-pills {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tel-part > .tel-bad, .tel-open {
+  flex: none;
+  white-space: nowrap;
 }
 .tel-pills .tel-choice {
   flex: none;
@@ -940,7 +908,7 @@ button.tel-key:hover {
   flex: none;
 }
 
-.tel-side:not([popover]) {
+.tel-side:not([popover]), .tel-side:popover-open {
   display: flex;
   flex-direction: column;
 }
@@ -995,12 +963,6 @@ button.tel-key:hover {
   background: var(--well);
 }
 @container tel (max-width: 760px) {
-  .tel-board > .tel-side:not([popover]) {
-    display: grid;
-  }
-  .tel-board .tel-parts[aria-label=Services] {
-    overflow-y: hidden;
-  }
   .tel-two .tel-logs {
     flex-basis: 420px;
   }
