@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { rowsOf, widest } from '../lib/chart.js'
+import { drawnOf, rowsOf, widest } from '../lib/chart.js'
 import { measured } from '../lib/words.js'
 
 test('room is kept for the longest value a scale can have', () => {
@@ -10,4 +10,7 @@ test('room is kept for the longest value a scale can have', () => {
     for (let n = 1; n <= 200; n++) assert.ok(says(unit)((top * n) / 200).length <= room + 1, `${says(unit)((top * n) / 200)} in ${room}`)
   }
 })
-test('lines beyond the six that are drawn take one row together', () => assert.deepEqual([1, 6, 7, 40].map(rowsOf), [1, 6, 7, 7]))
+test('seven lines have a row each, and of more the last row never tells of one alone', () => {
+  assert.deepEqual([1, 6, 7, 8, 12].map(rowsOf), [1, 6, 7, 7, 7])
+  assert.deepEqual([1, 6, 7, 8, 12].map(drawnOf), [1, 6, 7, 6, 6])
+})

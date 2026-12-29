@@ -5,6 +5,9 @@ const HOUR = 3_600_000
 const END = Date.now()
 const SERVICES = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
 /** Name, unit, kind, and how many of the services send it. */
+const { lines, ...words } = Object.fromEntries(new URLSearchParams(location.search))
+/** With `lines` every metric has so many. */
+const SENDERS = lines && [...SERVICES, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
 const METRICS = [
   ...['kernel_cores|{core}', 'kernel_utilization|1', 'total_cores|{core}', 'user_cores|{core}', 'utilization|1'].map((one) => [`process.cpu.${one}`, 'gauge', 8]),
   ...['read_bytes|By', 'read_ops|{op}', 'write_bytes|By', 'write_ops|{op}'].map((one) => [`process.io.${one}`, 'counter', 5]),
@@ -14,7 +17,7 @@ const METRICS = [
   ['nightly.rows.progress_ratio|1', 'gauge', 1], ['nightly.rows.written|{row}', 'counter', 1], ['system.cpu.utilization|1', 'gauge', 8],
 ].map(([one, kind, senders], id) => {
   const [name, unit] = one.split('|')
-  return { name, unit, kind, id: id + 1, table: name.replaceAll('.', '_'), senders: SERVICES.slice(8 - senders) }
+  return { name, unit, kind, id: id + 1, table: name.replaceAll('.', '_'), senders: SENDERS || SERVICES.slice(8 - senders) }
 })
 /** Changes what the store answers: every value is so many times as large. */
 let times = 1
@@ -51,7 +54,6 @@ const answers = {
   logs: () => Array.from({ length: 30 }, (_, n) => ({ at: String(BigInt(END - n * 9000) * 1_000_000n), service: 'shop.stock', level: 'INFO', grade: n % 5 ? 9 : 17, body: 'Only 3 left of item 142. '.repeat(1 + 4 * (n % 3)), trace: '', span: '' })),
 }
 
-const words = Object.fromEntries(new URLSearchParams(location.search))
 let shown
 const praetorium = {
   words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', phone: false, pins: true, sets: true,

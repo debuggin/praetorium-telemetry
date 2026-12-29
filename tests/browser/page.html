@@ -9,6 +9,13 @@
     --ink: #f1efec; --ink-2: #b4b2af; --ink-3: #8d8b89; --ember: #ff7a2f; --warm: #b5673e; --ash: #6d6c6b; --steel: #93abc6; --red: #f2554d;
     --tone-1: #ffdcc7; --tone-2: #ffb083; --tone-3: #ff7a2f; --tone-4: #de6826; --tone-5: #bc5520; --tone-6: #9e4619;
   }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --ground: #efece5; --card: #fbfaf6; --raised: #ebe7de; --well: #f5f3ed; --line: #dcd7cb; --line-strong: #b9b3a5;
+      --ink: #23211d; --ink-2: #55514a; --ink-3: #6f6a61; --ember: #cf4a08; --warm: #a8694a; --ash: #98928a; --steel: #41658c; --red: #b51f2b;
+      --tone-1: #561d02; --tone-2: #8f3204; --tone-3: #cf4a08; --tone-4: #d8632a; --tone-5: #df8550; --tone-6: #e79a6c;
+    }
+  }
   * { box-sizing: border-box }
   html, body { height: 100%; margin: 0 }
   body { background: var(--ground); color: var(--ink); font: 400 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums }

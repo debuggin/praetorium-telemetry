@@ -102,3 +102,36 @@ for (const [width, height] of [[424, 196], [864, 430], [194, 130], [620, 370]])
     assert.ok(chart >= card * 0.45, `the curve has ${chart} of ${card}`)
     assert.ok(await page.evaluate(() => document.querySelector('.tel-legend').getBoundingClientRect().bottom <= innerHeight + 1))
   }))
+
+const rows = (page) => page.locator('.tel-legend').first().evaluate((one) => [...one.children].map((row) => row.textContent))
+const drawn = (page) => page.locator('.tel-legend').first().locator('button.tel-key').count()
+for (const [lines, curves, last] of [[6, 6, null], [7, 7, null], [8, 6, 'and 2 more'], [12, 6, 'and 6 more']]) {
+  for (const [name, address, viewport] of [['the page', '', { width: 1920, height: 1080 }], ['a board', 'is=metric&metric=process_memory_working_set', { width: 424, height: 330 }]])
+    test(`${lines} lines on ${name}: a row for each that fits`, () => on(`${address}&lines=${lines}`, { viewport }, async (page) => {
+      const all = await rows(page)
+      assert.equal(all.length, Math.min(7, lines))
+      assert.equal(await drawn(page), curves)
+      assert.equal(all.find((one) => one.startsWith('and ')) ?? null, last)
+      if (last) assert.equal(all.at(-1), last)
+      await level(page)
+    }))
+  test(`${lines} lines at the side: all are named`, () => on(`is=details&id=process_memory_working_set&lines=${lines}`, { viewport: { width: 620, height: 1000 } }, async (page) => {
+    assert.equal((await rows(page)).length, lines)
+    assert.equal(await drawn(page), curves)
+    await level(page)
+  }))
+}
+for (const colorScheme of ['dark', 'light'])
+  test(`seven tones are as far from each other as six, ${colorScheme}`, async () => {
+    /** The smallest distance between two of them, as the eye sees it. */
+    const near = (lines) => new Promise((done, failed) => on(`lines=${lines}`, { viewport: { width: 1920, height: 1080 }, colorScheme }, async (page) => done(await page.locator('.tel-legend').first().evaluate((one, lines) => {
+      const seen = [...one.querySelectorAll('i')].map((dot) => {
+        const { background } = dot.style
+        dot.style.color = `color-mix(in oklab, ${background}, ${background})`
+        return getComputedStyle(dot).color.match(/-?[\d.]+(e-?\d+)?/g).slice(0, 3).map(Number)
+      })
+      return seen.length === lines && Math.min(...seen.flatMap((a, n) => seen.slice(n + 1).map((b) => Math.hypot(...a.map((v, k) => v - b[k])))))
+    }, lines))).catch(failed))
+    const [six, seven] = [await near(6), await near(7)]
+    assert.ok(six > 0.05 && seven >= six * 0.99, `six ${six}, seven ${seven}`)
+  })
