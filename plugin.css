@@ -958,7 +958,7 @@ button.tel-key:hover {
   container: log / inline-size;
 }
 .tel-log .tel-line {
-  grid-template-columns: 12px minmax(0, 1fr) auto auto;
+  grid-template-columns: 12px minmax(0, 1fr) auto 9ch;
   align-items: start;
   overflow-wrap: anywhere;
 }
@@ -972,19 +972,21 @@ button.tel-key:hover {
 }
 .tel-log .tel-line > time {
   text-align: right;
-  min-width: 9ch;
+  white-space: normal;
+  overflow-wrap: normal;
 }
 .tel-touch .tel-log .tel-line {
   min-height: 44px;
 }
+/* With a service name as well, keep the text of a narrow stream legible. */
 @container log (max-width: 430px) {
-  .tel-log .tel-line {
+  .tel-log .tel-line:has(.tel-facts > :nth-child(2)) {
     grid-template-columns: 12px minmax(0, 1fr) auto;
   }
-  .tel-log .tel-line > .tel-said > .lines {
+  .tel-log .tel-said:has(.tel-facts > :nth-child(2)) > .lines {
     grid-column: 2 / -1;
   }
-  .tel-log .tel-facts {
+  .tel-log .tel-facts:has(> :nth-child(2)) {
     grid-column: 2;
     justify-content: start;
     text-align: left;
