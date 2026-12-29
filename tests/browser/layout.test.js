@@ -352,7 +352,7 @@ for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...
       if (is === 'board') assert.equal(button.top, buttons[0].top)
     }
     const gap = (n) => buttons[n].left - buttons[n - 1].right
-    if (is === 'board') assert.ok(gap(5) > gap(1) && gap(8) > gap(1))
+    if (is === 'board') assert.deepEqual([gap(1), gap(5), gap(8)], [4, 40, 40])
     assert.deepEqual(await logNames(page), services.toSorted())
     const first = page.locator('.tel-log').first()
     assert.match(await page.locator('.tel-log').last().locator('header').textContent(), /30 lines1 error$/)
