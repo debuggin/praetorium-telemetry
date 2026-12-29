@@ -897,11 +897,18 @@ button.tel-key:hover {
   flex: none;
   white-space: nowrap;
 }
-.tel-pills .tel-choice {
+.tel-filters {
+  display: grid;
   flex: none;
-  flex-wrap: nowrap;
+  column-gap: 4px;
+}
+.tel-filters .tel-choice {
+  display: grid;
+  grid-template-columns: subgrid;
 }
 .tel-pills .pill {
+  justify-content: center;
+  text-align: center;
   white-space: nowrap;
 }
 .tel-touch .tel-pills .pill {

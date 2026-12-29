@@ -220,7 +220,7 @@ test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide
   assert.deepEqual(await asked(), ['log_counts', 'log_panels'])
 }))
 test('a board begins with what is now, whatever time was left there', () => on('is=board&show=logs&from=1000&to=2000', BOARD['a wide board'][0], async (page) => {
-  assert.deepEqual(await marked(page), ['All services', 'Logs', '1 hour', 'All', 'By service'])
+  assert.deepEqual(await marked(page), ['All services', 'Logs', '1 hour', 'All', 'Service'])
 }, '.tel-line'))
 test('nothing moves when the lines come, when a number grows or when one points at a curve', () => on('', { viewport: { width: 1920, height: 1080 } }, async (page) => {
   const places = () => page.evaluate(() => [...document.querySelectorAll('.tel-metric, .tel-chart, .tel-key > .cut, .tel-card')].map((one) => { const { left, top, width, height } = one.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join() }))
@@ -316,7 +316,7 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
     }
     await check()
     await page.locator('.tel-logs').evaluate((one) => (one.scrollTop = one.scrollHeight))
-    await page.waitForFunction(() => window.reads().some(({ services }) => services.includes('shop.worker.138')))
+    await page.waitForFunction(() => window.reads().some(({ services }) => services.includes(document.querySelector('.tel-log:last-child h2').textContent)))
     await check()
     await choose(page, 'Traces')
     assert.deepEqual(await page.evaluate(() => window.reads()), [])
@@ -326,6 +326,18 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
 for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...PHONE, colorScheme: 'light' }]]) {
   test(`log panels and the stream follow time, service and level on the ${is}`, () => on(`is=${is}&show=logs`, options, async (page) => {
     const services = ['shop.web', 'shop.checkout', 'shop.stock']
+    const buttons = await page.locator('.tel-pills button').evaluateAll((all) => all.map((one) => {
+      const { left, right, top, height, width } = one.getBoundingClientRect()
+      return { left, right, top, height, width, align: getComputedStyle(one).textAlign }
+    }))
+    assert.equal(buttons.length, 10)
+    for (const button of buttons) {
+      assert.ok(Math.abs(button.width - buttons[0].width) < 1 && button.height >= 44)
+      assert.equal(button.top, buttons[0].top)
+      assert.equal(button.align, 'center')
+    }
+    const gap = (n) => buttons[n].left - buttons[n - 1].right
+    assert.ok(gap(5) > gap(1) && gap(8) > gap(1))
     assert.deepEqual(await logNames(page), services.toSorted())
     const first = page.locator('.tel-log').first()
     assert.match(await page.locator('.tel-log').last().locator('header').textContent(), /30 lines1 error$/)
@@ -339,7 +351,7 @@ for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...
     await first.locator('.tel-line').first().waitFor()
     assert.equal(await first.locator('.tel-line').count(), 1)
     await pill(page, 'All').tap()
-    await pill(page, 'One stream').tap()
+    await pill(page, 'Stream').tap()
     assert.deepEqual(await logNames(page), ['One stream'])
     await first.locator('.tel-line').first().waitFor()
     const list = await first.locator('.tel-line').allTextContents()
@@ -350,10 +362,10 @@ for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...
     assert.deepEqual(await logNames(page), ['shop.stock'])
     assert.equal(await page.locator('.tel-title').textContent(), 'shop.stock')
     assert.equal(await first.evaluate((one) => one.offsetWidth === one.parentNode.clientWidth), true)
-    assert.equal(await pill(page, 'One stream').count(), 0)
+    assert.equal(await pill(page, 'Stream').count(), 0)
     await choose(page, '← Go back')
     assert.deepEqual(await logNames(page), ['One stream'])
-    await pill(page, 'By service').tap()
+    await pill(page, 'Service').tap()
     assert.deepEqual(await logNames(page), [...services.toSorted(), 'yesterday'])
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }, '.tel'))
