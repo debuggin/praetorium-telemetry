@@ -4,63 +4,59 @@ This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page wi
 reporting, their metrics, their traces and their logs. It also has four cards for your boards. The data comes from a
 [GreptimeDB](https://greptime.com) that your programs send OpenTelemetry to, whatever they're written in.
 
-![Telemetry in Praetorium](images/page.webp)
+![The page: the services, when each of them sent something, and their metrics](images/page.webp)
 
 ## What it shows
 
-**The page.** Choose a service at the left, then **Metrics**, **Traces** or **Logs**. On a phone, open **Services & view**
-to make those choices. **Go back** or **All services** brings every service back. The time buttons above the view range
-from 15 minutes to 7 days. Drag over a curve to look closer at a moment. The text filter in the menu page matches metric
-and span names, log messages and trace IDs.
+**The page.** On the left you choose a service, or all of them, and what you want to see of it: **Metrics**, **Traces** or
+**Logs**. On a phone, **Services & view** opens those choices. The buttons at the top set the length of time, from 15 minutes to
+7 days. To look closer at a moment, drag over it in a curve, and click the time at the top to get back to now. In the menu page
+you can also type a text, and you get the metrics and spans with that in their name and the logs that say it, or the trace with
+that id. New traces and logs come in by themselves.
 
-**Services.** Above the metrics, the dots show when each service sent spans and log lines. Larger dots mean more activity
-on the same scale across all rows. Red means a failed span or an error log. Click a row to open that service. In the list
-at the left a red dot means the service reported errors in the chosen time. A halo means it has reported recently.
+**Services.** Above the metrics, each service has a row of dots that shows when it sent spans and log lines. The larger the dot,
+the more there were, and red means that a span failed or an error was logged. Click a row, and the page shows only that service.
+In the list on the left, a red dot means that a service had errors in the chosen time, and a glow means that it's reporting
+right now.
 
-**Logs.** With **Service** selected, each service with matching lines has its own panel. The totals cover the chosen time
-and filters. Scroll a panel to read older lines, or choose **Stream** to see all services together, newest first.
-**Warnings** includes errors. **Errors** shows only errors and more severe messages. New lines arrive automatically.
-When you scroll down or point at a list, it holds your place. Press the new line count to catch up.
+**A metric.** Click its name to see it larger, choose a service or pin it to a board. A gauge is shown as its mean in each time
+step, and a counter as how much was added per second. You can split both by one of their labels.
 
-**A trace.** Click a trace and it takes the whole page, with **Go back** at the top. On the left are its spans over time, in a tree
-you can fold, and on the right is everything about the span you've chosen: how long it took, where that time went, its
-attributes, events, links and log lines. Click a value to copy it. It starts with the span where a failure began, or with the
-first span if nothing failed.
+**A histogram** is a heat map. Time goes from left to right, and each row is one of the ranges that your program counts in, with
+the highest at the top. The hotter a cell, the more measurements fell into that range at that time. Point at a cell or tap it, and
+you see the time, the range, how many there were and their share of that step. In the details, the bars beside the map show the
+whole step, and a click or a tap keeps it there.
 
-- Many equal spans under one are a single row with how many there are, all their time together and the slowest. Unfold it to see
-  each one.
-- The bar of a span is solid while it worked itself and faint while it waited for the spans in it. Each service
-  has a colour of its own. A dot on a bar is a log line, a ring is an event, and a red mark at its end is where something
-  went wrong.
+**Logs.** Each service has a panel of its own, with how many lines and errors it wrote in the chosen time. **Stream** puts all
+services together, the newest line first. **Warnings** includes the errors, and **Errors** leaves only those. While you point at
+a list or have scrolled down in it, it stays put and tells you how many lines are new.
+
+**A trace.** Click a trace and it takes the whole page. On the left are its spans over time, as a tree you can fold, and on the
+right is everything about the span you've chosen: how long it took, where that time went, its attributes, events, links and log
+lines. Click a value to copy it. It starts with the span where a failure began, or with the first span if nothing failed.
+
+- The bar of a span is solid while it worked itself and faint while it waited for the spans in it. Each service has a colour of
+  its own. A dot on a bar is a log line, a ring is an event, and a red mark at its end is where something went wrong.
+- Many equal spans under one are a single row that says how many there are, how long they took together and how long the slowest
+  took. Unfold it to see each one.
 - The arrows beside **failed** go from one failed span to the next, and the button between them leaves only those and the spans
-  they're in. **Slowest path**, under **⋯**, goes from the top down to what the trace spent the most time waiting for.
-- To look closer at a part of the time, drag over the scale above the bars, or spread two fingers on the bars. With a mouse,
-  you can also turn the wheel while you hold Ctrl. **All of the time** brings you back.
-- Type in the search to find spans by their name or by one of their attributes. Enter goes to the next one.
+  they're in. **Slowest path**, under **⋯**, goes from the top down to what the trace waited for the longest.
+- To look closer at a part of the time, drag over the scale above the bars, or spread two fingers on the bars. With a mouse, you
+  can also turn the wheel while you hold `Ctrl`. **All of the time** brings you back.
+- Type into the search to find spans by their name or by one of their attributes. `Enter` goes to the next one.
 - The logs of the whole trace are beside it on a wide screen, and under **Logs** on others. A log line takes you to its span.
-- The arrows below the spans go to the next trace of the list you came from.
-- **Metrics, traces and logs of this time**, under **⋯**, takes you to what else happened while it ran.
+- The arrows below the spans go to the next trace of the list you came from. **Metrics, traces and logs of this time**, under
+  **⋯**, shows what else happened while it ran.
 
 Traces with hundreds of thousands of spans open quickly too, because only the part you unfold is loaded.
 
-**A log line.** Click it to get the whole line with all its attributes, and next to it a picture of the trace it was written in,
-if there is one, with its span and its moment marked. Click the picture to open the trace there.
+**A log line.** Click it to get the whole line with all its attributes. If it was written in a trace, there's a picture of that
+trace beside it, with the span and the moment marked. Click the picture to open the trace there.
 
-**On a [board](https://github.com/debuggin/praetorium/blob/main/docs/boards.md).** In **Arrange**, add **Telemetry**
-under **Pages**, then swipe from your cards to the page. It has the same services, views and time buttons and needs no keyboard. The board remembers the view you chose.
-
-**A trace.** Click a trace to see its spans over time, and a span to see its attributes, its events and its logs. A trace with
-hundreds of thousands of spans opens quickly too, because only the part you look at is loaded.
-
-**A log line.** Click it to get the line with all its attributes, and the trace it was written in, if there is one.
-
-**A metric.** Click its name to see it larger, choose a service or pin it to a board. A gauge shows its mean in each
-time step. A counter shows how much was added per second. You can split either by a label.
-
-**A histogram.** Time runs across the heat map. Each row is one of the ranges the sender gave, with the highest at
-the top. The top range has no upper limit. A hotter cell means more measurements in that range and time step.
-Point at a cell or tap it to see the time, range, count and share of that step. In the details, bars beside the grid
-show the whole step. Click or tap to keep a step selected. The card adds matching ranges across the selected services.
+**On a board.** The same page can stand beside the cards of a
+[board](https://github.com/debuggin/praetorium/blob/main/docs/boards.md), for a screen you use by finger. Click **Arrange**, then
+**Pages**, and add **Telemetry**. When you're done, swipe to it. It needs no keyboard, and when you come back later, it opens
+with what you looked at last.
 
 **Cards.** When you arrange a board, these are under **Add card**:
 
