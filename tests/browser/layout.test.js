@@ -291,3 +291,118 @@ for (const colorScheme of ['dark', 'light'])
     const [six, seven] = [await near(6), await near(7)]
     assert.ok(six > 0.05 && seven >= six * 0.99, `six ${six}, seven ${seven}`)
   })
+
+const logNames = (page) => page.locator('.tel-log h2').allTextContents()
+for (const [name, [options, columns]] of Object.entries(BOARD)) {
+  test(`log panels fill ${columns} columns without gaps on ${name}, reading only the visible rows`, () => on('is=board&show=logs&writers=139', options, async (page) => {
+    assert.equal((await logNames(page)).length, 139)
+    const check = async () => {
+      const { visible, asked, cards } = await page.evaluate(() => {
+        const grid = document.querySelector('.tel-logs').getBoundingClientRect()
+        const panels = [...document.querySelectorAll('.tel-log')]
+        const cards = panels.map((one) => one.getBoundingClientRect().toJSON())
+        const visible = panels.filter((_, i) => cards[i].bottom >= grid.top && cards[i].top <= grid.bottom).map((one) => one.querySelector('h2').textContent)
+        return { visible, cards, asked: window.reads() }
+      })
+      assert.equal(asked.length, 1)
+      assert.ok(visible.length > 0 && visible.length < cards.length)
+      assert.deepEqual(asked[0].services, visible.sort())
+      assert.equal(new Set(cards.map((one) => one.left)).size, columns)
+      for (const [n, card] of cards.entries()) {
+        assert.equal(card.left, cards[n % columns].left)
+        assert.equal(card.top, cards[n - n % columns].top)
+        if (n >= columns) assert.ok(card.top > cards[n - columns].bottom)
+      }
+    }
+    await check()
+    await page.locator('.tel-logs').evaluate((one) => (one.scrollTop = one.scrollHeight))
+    await page.waitForFunction(() => window.reads().some(({ services }) => services.includes('shop.worker.138')))
+    await check()
+    await choose(page, 'Traces')
+    assert.deepEqual(await page.evaluate(() => window.reads()), [])
+  }, '.tel-part'))
+}
+
+for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...PHONE, colorScheme: 'light' }]]) {
+  test(`log panels and the stream follow time, service and level on the ${is}`, () => on(`is=${is}&show=logs`, options, async (page) => {
+    const services = ['shop.web', 'shop.checkout', 'shop.stock']
+    assert.deepEqual(await logNames(page), services)
+    const first = page.locator('.tel-log').first()
+    assert.match(await first.locator('header').textContent(), /30 lines1 error$/)
+    assert.doesNotMatch(await first.locator('.tel-line').first().textContent(), /shop.web/)
+    await pill(page, '7 days').tap()
+    assert.deepEqual(await logNames(page), [...services, 'yesterday'])
+    await pill(page, 'Warnings').tap()
+    assert.deepEqual(await logNames(page), services.slice(0, 2))
+    await pill(page, 'Errors').tap()
+    assert.deepEqual(await logNames(page), services.slice(0, 1))
+    await first.locator('.tel-line').first().waitFor()
+    assert.equal(await first.locator('.tel-line').count(), 1)
+    await pill(page, 'All').tap()
+    await pill(page, 'One stream').tap()
+    assert.deepEqual(await logNames(page), ['One stream'])
+    await first.locator('.tel-line').first().waitFor()
+    const list = await first.locator('.tel-line').allTextContents()
+    assert.equal(list.length, 91)
+    assert.deepEqual(list.slice(0, 3).map((line) => services.find((name) => line.includes(name))), services)
+    assert.match(list.at(-1), /yesterday/)
+    await choose(page, 'shop.stock')
+    assert.deepEqual(await logNames(page), ['shop.stock'])
+    assert.equal(await page.locator('.tel-title').textContent(), 'shop.stock')
+    assert.equal(await first.evaluate((one) => one.offsetWidth === one.parentNode.clientWidth), true)
+    assert.equal(await pill(page, 'One stream').count(), 0)
+    await choose(page, '← Go back')
+    assert.deepEqual(await logNames(page), ['One stream'])
+    await pill(page, 'By service').tap()
+    assert.deepEqual(await logNames(page), [...services, 'yesterday'])
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }, '.tel-bar'))
+}
+
+test('log panels scroll independently, keep their lines under the finger and show new services', () => on('show=logs', { viewport: { width: 1920, height: 720 } }, async (page) => {
+  assert.equal((await logNames(page)).length, 3)
+  const lists = page.locator('.tel-log .tel-list')
+  await lists.first().evaluate((one) => (one.scrollTop = 120))
+  await page.waitForFunction(() => document.querySelector('.tel-log .tel-list').scrollTop === 120)
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await page.evaluate(() => { window.writeLog('shop.web'); window.writeLog('shop.checkout'); window.writeLog('shop.new') })
+  assert.equal((await logNames(page)).at(-1), 'shop.new')
+  assert.deepEqual(await lists.evaluateAll((all) => all.map((one) => one.scrollTop)), [120, 0, 0, 0])
+  assert.match(await lists.nth(1).locator('.tel-line').first().textContent(), /new entry/)
+  assert.doesNotMatch(await lists.first().locator('.tel-line').first().textContent(), /new entry/)
+  await lists.first().getByText('1 new').click()
+  assert.match(await lists.first().locator('.tel-line').first().textContent(), /new entry/)
+  await page.locator('.tel-filter').fill('item 1.')
+  await page.waitForFunction(() => document.querySelectorAll('.tel-log').length === 1)
+  assert.deepEqual(await logNames(page), ['shop.checkout'])
+}, '.tel-bar'))
+
+test('service points signal errors and the timeline uses common positions and sizes', () => on('', { viewport: { width: 1920, height: 1080 } }, async (page) => {
+  const shop = part(page, 'shop.checkout')
+  assert.equal(await shop.textContent(), 'shop.checkout')
+  assert.equal(await shop.locator('circle').count(), 2)
+  const red = (one) => getComputedStyle(one).fill
+  assert.equal(await shop.locator('circle').last().evaluate(red), 'rgb(242, 85, 77)')
+  assert.notEqual(await part(page, 'shop.web').locator('circle').first().evaluate(red), 'rgb(242, 85, 77)')
+  const rows = page.locator('button.tel-service')
+  const sizes = await rows.evaluateAll((all) => all.map((one) => {
+    const dot = one.querySelector('i').getBoundingClientRect()
+    return [dot.width, dot.x + dot.width / 2, ...[...one.children].slice(2).map((cell) => cell.getBoundingClientRect().right)]
+  }))
+  assert.equal(sizes.length, 8)
+  assert.ok(Math.max(...sizes.map(([width]) => width)) > sizes[0][0])
+  for (const row of sizes) assert.deepEqual(row.slice(1), sizes[0].slice(1))
+  await rows.filter({ hasText: 'shop.stock' }).click()
+  assert.deepEqual(await marked(page), ['shop.stock', 'Metrics', '1 hour'])
+  assert.equal(await page.locator('.tel-name').count(), 1)
+  assert.equal(await page.locator('.tel-name').textContent(), 'shop.stock')
+  await part(page, 'All services').click()
+  assert.equal(await rows.count(), 8)
+}))
+
+test('the Services widget uses the timeline and opens a service', () => on('is=services', { viewport: { width: 620, height: 370 } }, async (page) => {
+  assert.equal(await page.locator('button.tel-service .tel-dots').count(), 8)
+  await page.locator('button.tel-service').filter({ hasText: 'shop.stock' }).click()
+  assert.match(page.url(), /#live\?service=shop.stock$/)
+}, '.tel-services'))
+

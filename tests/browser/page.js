@@ -105,7 +105,7 @@ const praetorium = {
   },
   own: (name, id) => `${name}/${id}`,
   href: (thing) => `#${thing}`,
-  page: () => '#',
+  page: (name, words) => `#${name}?${new URLSearchParams(words)}`,
   link(thing, ...inside) {
     const link = Object.assign(document.createElement('a'), { className: 'row who', href: `#${thing}` })
     link.append(...inside)
