@@ -10,7 +10,7 @@ import { store, timeOf } from './lib/store.js'
 export function live(element, praetorium) {
   const it = store(praetorium)
   const word = (name) => praetorium.words[name] ?? ''
-  const { side, view, report, draw } = filters(praetorium, word, true)
+  const { side, view, report, draw, bar } = filters(praetorium, word, true)
   // A board that is opened begins with what is now, also when one looked at another time when it was left.
   if (word('from')) praetorium.set({ from: '', to: '' }, { step: false })
 
@@ -32,16 +32,13 @@ export function live(element, praetorium) {
   praetorium.keep('metrics', page)
   const card = ({ box }) => h('section.card.tel-card', box)
   const views = { metrics: page, traces: card(traces), logs: card(logs) }
-  const title = h('h2.tel-title')
-  const rest = h('div.tel-rest', title, away, Object.values(views))
+  const rest = h('div.tel-rest', bar, away, Object.values(views))
   const all = root('tel-whole', praetorium.touch)
   all.append(h('div.tel-board', side, rest))
   element.append(all)
 
   function show() {
     draw()
-    title.hidden = !word('service')
-    title.textContent = word('service')
     for (const [key, box] of Object.entries(views)) box.hidden = key !== view()
   }
   function ask(fresh = false) {
@@ -51,7 +48,7 @@ export function live(element, praetorium) {
     if (view() === 'metrics') metrics.ask(fresh)
     for (const [key, list] of Object.entries({ traces, logs })) key === view() ? list.ask(time, fresh) : list.stop()
   }
-  const asked = () => JSON.stringify(['show', 'last', 'from', 'to', 'service', 'level'].map(word))
+  const asked = () => JSON.stringify(['show', 'last', 'from', 'to', 'service', 'failed', 'logs', 'level'].map(word))
   it.onAway((message) => {
     away.hidden = !message
     put(away, message ? ['The store does not answer, so nothing new comes in. The page goes on by itself when it is back. ', h('span.quiet.small', message)] : null)

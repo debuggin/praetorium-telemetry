@@ -914,3 +914,28 @@ button.tel-key:hover {
     min-height: 0;
   }
 }
+
+.tel-pills {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  overflow-x: auto;
+  flex: none;
+  max-width: 100%;
+  scrollbar-width: none;
+}
+.tel-pills .tel-choice {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.tel-pills .pill {
+  white-space: nowrap;
+}
+.tel-touch .tel-pills .pill {
+  height: 44px;
+  min-width: 44px;
+  font-size: 14px;
+}
+.tel-pills .tel-title {
+  flex: none;
+}

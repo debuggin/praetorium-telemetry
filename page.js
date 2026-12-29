@@ -15,7 +15,7 @@ export function live(element, praetorium) {
   const set = (some, step = true) => praetorium.set(some, { step })
 
   const away = h('p.tel-away', { role: 'alert', hidden: true })
-  const { side, draw, report } = filters(praetorium, word)
+  const { side, draw, report, bar, logs: logFilters, traces: traceFilters } = filters(praetorium, word)
   const open = h('button.pill.tel-open', { type: 'button', onclick: () => side.showPopover() }, 'Filters')
   const title = h('h2')
   const scope = h('span.small.quiet.cut')
@@ -58,8 +58,8 @@ export function live(element, praetorium) {
   })
   const traces = traceList(praetorium, it, word)
   const logs = logList(praetorium, it, word)
-  const card = (name, { box }) => h('section.card.tel-card', h('header', name), box)
-  page.append(h('header.bar.tel-bar', open, title, scope, text), away, who,
+  const card = (name, { box }) => h('section.card.tel-card', h('header.bar', name, name === names[1] ? traceFilters : logFilters), box)
+  page.append(h('header.bar.tel-bar', open, bar, text), away, h('header.bar', title, scope), who,
     h('header.bar.tel-head', names[0], metricsCount, allMetrics), metrics.box, more,
     h('div.tel-two', card(names[1], traces), card(names[2], logs)))
   praetorium.keep('page', page)
@@ -81,7 +81,7 @@ export function live(element, praetorium) {
     traces.ask(time, fresh)
     logs.ask(time, fresh)
   }
-  const asked = () => JSON.stringify(['last', 'from', 'to', 'service', 'text', 'level', 'metrics'].map(word))
+  const asked = () => JSON.stringify(['last', 'from', 'to', 'service', 'text', 'failed', 'logs', 'level', 'metrics'].map(word))
   let nowhere = null
   it.onAway((message) => {
     away.hidden = !message
