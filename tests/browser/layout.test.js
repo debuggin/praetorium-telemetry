@@ -102,7 +102,9 @@ test('a finger on a histogram card reads the cell without opening the details', 
   await level(page)
 }))
 test('a narrow histogram keeps the ticks of its neighbours, both ends and the full step width', () => on(
-  `top=duration&from=${from + 240000}&to=${to + 240000}&histogram=delta`, { viewport: { width: 2560, height: 720 } }, async (page) => {
+  `top=duration&from=${from + 240000}&to=${to + 240000}&histogram=delta`, { viewport: { width: 2800, height: 720 } }, async (page) => {
+    // Eight narrow cards beside the service list.
+    assert.equal(await page.locator('.tel-metrics').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length), 8)
     const ticks = (n) => page.locator('.tel-metric').nth(n).locator('svg text[text-anchor=middle]').allTextContents()
     assert.equal((await ticks(1)).length, 2)
     assert.deepEqual(await ticks(0), await ticks(1))
