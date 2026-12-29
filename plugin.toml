@@ -42,9 +42,6 @@ name = "Services"
 page = "live"
 size = [620, 370]
 
-[details.trace]
-name = "Trace"
-
 [details.metric]
 name = "Metric"
 
@@ -214,9 +211,11 @@ WHERE trace_id IN {{ids}} AND timestamp > to_timestamp_millis({{since}})
 GROUP BY trace_id
 LIMIT 1000"""
 
+# A trace may have half a million spans, so only a small one is asked for whole. Of a large one come the levels that are
+# unfolded, each span with how many lie under it (`n`). `since` is in milliseconds since 1970, a little before it began.
+
 [queries.trace_spans]
 source = "store"
-every = 3
 values = { table = "name", trace = "text", since = "number", limit = "number" }
 sql = """
 SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
@@ -229,58 +228,152 @@ LIMIT {{limit}}"""
 [queries.trace_top]
 # The spans whose parent has not arrived, or that have none.
 source = "store"
-every = 3
 values = { table = "name", trace = "text", since = "number", limit = "number" }
 sql = """
-SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
-  duration_nano AS took, span_status_code AS status, span_status_message AS message
-FROM {{table}}
-WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}})
-  AND (parent_span_id IS NULL OR parent_span_id = '' OR parent_span_id NOT IN (
+SELECT s.span_id AS id, s.parent_span_id AS parent, s.span_name AS name, s.service_name AS service, CAST(s.timestamp AS BIGINT) AS began,
+  s.duration_nano AS took, s.span_status_code AS status, s.span_status_message AS message, c.n AS n
+FROM {{table}} s LEFT JOIN (
+  SELECT parent_span_id AS id, count(*) AS n FROM {{table}}
+  WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) GROUP BY 1) c ON c.id = s.span_id
+WHERE s.trace_id = {{trace}} AND s.timestamp > to_timestamp_millis({{since}})
+  AND (s.parent_span_id IS NULL OR s.parent_span_id = '' OR s.parent_span_id NOT IN (
     SELECT span_id FROM {{table}} WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id IS NOT NULL))
-ORDER BY timestamp, span_id
+ORDER BY s.timestamp, s.span_id
 LIMIT {{limit}}"""
 
-[queries.trace_children]
+[queries.trace_level]
+# What lies directly under one span, the longest first, and of it only what ran between two times, in milliseconds.
 source = "store"
-values = { table = "name", trace = "text", since = "number", parent = "text", skip = "number", limit = "number" }
+values = { table = "name", trace = "text", since = "number", parent = "text", from = "number", to = "number", limit = "number" }
 sql = """
-SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
-  duration_nano AS took, span_status_code AS status, span_status_message AS message
-FROM {{table}}
-WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND parent_span_id = {{parent}}
-ORDER BY timestamp, span_id
-LIMIT {{limit}} OFFSET {{skip}}"""
+SELECT s.span_id AS id, s.parent_span_id AS parent, s.span_name AS name, s.service_name AS service, CAST(s.timestamp AS BIGINT) AS began,
+  s.duration_nano AS took, s.span_status_code AS status, s.span_status_message AS message, c.n AS n
+FROM {{table}} s LEFT JOIN (
+  SELECT parent_span_id AS id, count(*) AS n FROM {{table}}
+  WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) GROUP BY 1) c ON c.id = s.span_id
+WHERE s.trace_id = {{trace}} AND s.timestamp > to_timestamp_millis({{since}})
+  AND s.parent_span_id = {{parent}} AND s.timestamp <= to_timestamp_millis({{to}}) AND s.timestamp_end >= to_timestamp_millis({{from}})
+ORDER BY s.duration_nano DESC, s.timestamp, s.span_id
+LIMIT {{limit}}"""
 
-[queries.trace_counts]
+[queries.trace_groups]
+# The same, added up for equal spans: for a level that is too large to be asked for whole.
 source = "store"
-values = { table = "name", trace = "text", since = "number", parents = "texts" }
+values = { table = "name", trace = "text", since = "number", parent = "text", from = "number", to = "number" }
 sql = """
-SELECT parent_span_id AS id, count(*) AS n
+SELECT span_name AS name, service_name AS service, count(*) AS n, sum(duration_nano) AS total, max(duration_nano) AS most,
+  CAST(min(timestamp) AS BIGINT) AS began, CAST(max(timestamp_end) AS BIGINT) AS ended,
+  sum(CASE WHEN span_status_code = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) AS failed
 FROM {{table}}
-WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND parent_span_id IN {{parents}}
-GROUP BY 1
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}})
+  AND parent_span_id = {{parent}} AND timestamp <= to_timestamp_millis({{to}}) AND timestamp_end >= to_timestamp_millis({{from}})
+GROUP BY 1, 2
+ORDER BY n DESC
 LIMIT 5000"""
 
 [queries.trace_named]
 source = "store"
 values = { table = "name", trace = "text", since = "number", ids = "texts" }
 sql = """
-SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
-  duration_nano AS took, span_status_code AS status, span_status_message AS message
-FROM {{table}}
-WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id IN {{ids}}
+SELECT s.span_id AS id, s.parent_span_id AS parent, s.span_name AS name, s.service_name AS service, CAST(s.timestamp AS BIGINT) AS began,
+  s.duration_nano AS took, s.span_status_code AS status, s.span_status_message AS message, c.n AS n
+FROM {{table}} s LEFT JOIN (
+  SELECT parent_span_id AS id, count(*) AS n FROM {{table}}
+  WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) GROUP BY 1) c ON c.id = s.span_id
+WHERE s.trace_id = {{trace}} AND s.timestamp > to_timestamp_millis({{since}})
+  AND s.span_id IN {{ids}}
 LIMIT 5000"""
 
 [queries.trace_failed]
 source = "store"
-every = 3
 values = { table = "name", trace = "text", since = "number", limit = "number" }
 sql = """
-SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
-  duration_nano AS took, span_status_code AS status, span_status_message AS message
+SELECT s.span_id AS id, s.parent_span_id AS parent, s.span_name AS name, s.service_name AS service, CAST(s.timestamp AS BIGINT) AS began,
+  s.duration_nano AS took, s.span_status_code AS status, s.span_status_message AS message, c.n AS n
+FROM {{table}} s LEFT JOIN (
+  SELECT parent_span_id AS id, count(*) AS n FROM {{table}}
+  WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) GROUP BY 1) c ON c.id = s.span_id
+WHERE s.trace_id = {{trace}} AND s.timestamp > to_timestamp_millis({{since}})
+  AND s.span_status_code = 'STATUS_CODE_ERROR'
+ORDER BY s.timestamp, s.span_id
+LIMIT {{limit}}"""
+
+[queries.trace_covered]
+# When anything ran right below some spans: the rest of their time was their own work. Gaps shorter than `gap`, in nanoseconds,
+# are closed, since they would not be seen.
+source = "store"
+values = { table = "name", trace = "text", since = "number", parents = "texts", gap = "number" }
+sql = """
+SELECT parent AS id, CAST(min(began) AS BIGINT) AS began, CAST(max(ended) AS BIGINT) AS ended FROM (
+  SELECT parent, began, ended, sum(fresh) OVER (PARTITION BY parent ORDER BY began, id) AS part FROM (
+    SELECT parent_span_id AS parent, span_id AS id, CAST(timestamp AS BIGINT) AS began, CAST(timestamp_end AS BIGINT) AS ended,
+      CASE WHEN CAST(timestamp AS BIGINT) > {{gap}} + max(CAST(timestamp_end AS BIGINT)) OVER (
+        PARTITION BY parent_span_id ORDER BY timestamp, span_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) THEN 1 ELSE 0 END AS fresh
+    FROM {{table}}
+    WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND parent_span_id IN {{parents}}) a) b
+GROUP BY parent, part
+ORDER BY id, began
+LIMIT 50000"""
+
+[queries.trace_events]
+# What happened within some spans.
+source = "store"
+values = { table = "name", trace = "text", since = "number", ids = "texts" }
+sql = """
+SELECT span_id AS id, span_events AS events
 FROM {{table}}
-WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_status_code = 'STATUS_CODE_ERROR'
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id IN {{ids}}
+  AND span_events IS NOT NULL AND json_to_string(span_events) <> '[]'
+LIMIT 1000"""
+
+[queries.trace_lines]
+# When some spans wrote to the log.
+source = "store"
+values = { table = "name", trace = "text", since = "number", ids = "texts" }
+sql = """
+SELECT span_id AS id, CAST(timestamp AS BIGINT) AS at, severity_number AS grade
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id IN {{ids}}
+ORDER BY timestamp
+LIMIT 5000"""
+
+[queries.trace_services]
+source = "store"
+values = { table = "name", trace = "text", since = "number" }
+sql = """
+SELECT service_name AS service, count(*) AS n
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}})
+GROUP BY 1
+ORDER BY 1
+LIMIT 1000"""
+
+[queries.trace_columns]
+# Each attribute of a span is a column.
+source = "store"
+values = { table = "text" }
+sql = """
+SELECT column_name AS name
+FROM information_schema.columns
+WHERE table_schema = database() AND table_name = {{table}} AND column_name LIKE 'span_attributes.%'
+ORDER BY 1
+LIMIT 5000"""
+
+[queries.trace_search]
+# The spans that have a text in their name, their id, their message or one of so many attributes; `total` is how many there are.
+source = "store"
+values = { table = "name", trace = "text", since = "number", text = "text", limit = "number", c1 = "name", c2 = "name", c3 = "name", c4 = "name", c5 = "name", c6 = "name", c7 = "name", c8 = "name", c9 = "name", c10 = "name", c11 = "name", c12 = "name", c13 = "name", c14 = "name", c15 = "name", c16 = "name", c17 = "name", c18 = "name", c19 = "name", c20 = "name", c21 = "name", c22 = "name", c23 = "name", c24 = "name" }
+sql = """
+SELECT span_id AS id, count(*) OVER () AS total
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}})
+  AND strpos(lower(concat_ws(' ', span_name, span_id, span_status_message,
+    CAST({{c1}} AS STRING), CAST({{c2}} AS STRING), CAST({{c3}} AS STRING), CAST({{c4}} AS STRING),
+    CAST({{c5}} AS STRING), CAST({{c6}} AS STRING), CAST({{c7}} AS STRING), CAST({{c8}} AS STRING),
+    CAST({{c9}} AS STRING), CAST({{c10}} AS STRING), CAST({{c11}} AS STRING), CAST({{c12}} AS STRING),
+    CAST({{c13}} AS STRING), CAST({{c14}} AS STRING), CAST({{c15}} AS STRING), CAST({{c16}} AS STRING),
+    CAST({{c17}} AS STRING), CAST({{c18}} AS STRING), CAST({{c19}} AS STRING), CAST({{c20}} AS STRING),
+    CAST({{c21}} AS STRING), CAST({{c22}} AS STRING), CAST({{c23}} AS STRING), CAST({{c24}} AS STRING))), lower({{text}})) > 0
 ORDER BY timestamp, span_id
 LIMIT {{limit}}"""
 
@@ -365,12 +458,13 @@ LIMIT {{limit}}"""
 [queries.trace_logs]
 source = "store"
 every = 3
-values = { table = "name", trace = "text", span = "text", since = "number", limit = "number" }
+values = { table = "name", trace = "text", span = "text", since = "number", from = "number", to = "number", limit = "number" }
 sql = """
 SELECT CAST(timestamp AS BIGINT) AS at, service_name AS service, severity_text AS level, severity_number AS grade, body,
   trace_id AS trace, span_id AS span
 FROM {{table}}
 WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND ({{span}} = '' OR span_id = {{span}})
+  AND ({{to}} = 0 OR (timestamp >= to_timestamp_millis({{from}}) AND timestamp <= to_timestamp_millis({{to}})))
 ORDER BY timestamp
 LIMIT {{limit}}"""
 

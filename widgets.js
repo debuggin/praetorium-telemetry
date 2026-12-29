@@ -82,7 +82,7 @@ export function errors(element, praetorium) {
     if (!has.logs || !has.spans) return
     // A span that failed and the line that says why are one error.
     const told = new Set(has.logs.map((one) => `${one.span} ${one.body}`))
-    const spans = has.spans.map((one) => ({ ...one, body: [one.name, one.message].filter(Boolean).join(': '), grade: 17, level: 'failed span' })).filter((one) => !told.has(`${one.span} ${one.message}`) && !has.logs.some((log) => log.trace === one.trace && log.at === one.at && log.body === one.message))
+    const spans = has.spans.map((one) => ({ ...one, body: [one.name, one.message].filter(Boolean).join(': '), grade: 17, level: 'failed span', isSpan: true })).filter((one) => !told.has(`${one.span} ${one.message}`) && !has.logs.some((log) => log.trace === one.trace && log.at === one.at && log.body === one.message))
     rows.set([...has.logs, ...spans].sort((a, b) => (BigInt(a.at) < BigInt(b.at) ? 1 : -1)).slice(0, 100))
   }
   it.know((knows) => {

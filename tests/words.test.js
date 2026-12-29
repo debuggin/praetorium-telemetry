@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { hours, parts, roof } from '../lib/chart.js'
 import { servicesOf } from '../lib/services.js'
-import { between, timeOf, traceId } from '../lib/store.js'
+import { between, timeOf } from '../lib/store.js'
 import { lasts, measured, took } from '../lib/words.js'
 
 test('values in the units of OpenTelemetry', () => {
@@ -23,8 +23,6 @@ test('the time that an address speaks of', () => {
   assert.deepEqual(timeOf({ from: '1000', to: '61000' }), { live: false, span: 60, from: 1000, to: 61_000, word: '', says: '' })
   assert.equal(timeOf({ from: '5', to: '1' }).live, true)
   assert.equal(between(0, 60_000, 0).includes('–'), true)
-  assert.equal(traceId('ab', 12.7), 'ab/12')
-  assert.equal(traceId('ab', 12, 'cd', '99'), 'ab/12/cd/99')
 })
 test('a scale ends at a round number, and a line has a gap where nothing was told', () => {
   assert.deepEqual([roof(0), roof(0.87), roof(23), roof(3e9, 1024)], [1, 1, 30, 4 * 1024 ** 3])

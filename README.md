@@ -22,6 +22,30 @@ and filters. Scroll a panel to read older lines, or choose **Stream** to see all
 **Warnings** includes errors. **Errors** shows only errors and more severe messages. New lines arrive automatically.
 When you scroll down or point at a list, it holds your place. Press the new line count to catch up.
 
+**A trace.** Click a trace and it takes the whole page, with **Go back** at the top. On the left are its spans over time, in a tree
+you can fold, and on the right is everything about the span you've chosen: how long it took, where that time went, its
+attributes, events, links and log lines. Click a value to copy it. It starts with the span where a failure began, or with the
+first span if nothing failed.
+
+- Many equal spans under one are a single row with how many there are, all their time together and the slowest. Unfold it to see
+  each one.
+- The bar of a span is solid while it worked itself and faint while it waited for the spans in it. Each service
+  has a colour of its own. A dot on a bar is a log line, a ring is an event, and a red mark at its end is where something
+  went wrong.
+- The arrows beside **failed** go from one failed span to the next, and the button between them leaves only those and the spans
+  they're in. **Slowest path**, under **⋯**, goes from the top down to what the trace spent the most time waiting for.
+- To look closer at a part of the time, drag over the scale above the bars, or spread two fingers on the bars. With a mouse,
+  you can also turn the wheel while you hold Ctrl. **All of the time** brings you back.
+- Type in the search to find spans by their name or by one of their attributes. Enter goes to the next one.
+- The logs of the whole trace are beside it on a wide screen, and under **Logs** on others. A log line takes you to its span.
+- The arrows below the spans go to the next trace of the list you came from.
+- **Metrics, traces and logs of this time**, under **⋯**, takes you to what else happened while it ran.
+
+Traces with hundreds of thousands of spans open quickly too, because only the part you unfold is loaded.
+
+**A log line.** Click it to get the whole line with all its attributes, and next to it a picture of the trace it was written in,
+if there is one, with its span and its moment marked. Click the picture to open the trace there.
+
 **On a [board](https://github.com/debuggin/praetorium/blob/main/docs/boards.md).** In **Arrange**, add **Telemetry**
 under **Pages**, then swipe from your cards to the page. It has the same services, views and time buttons and needs no keyboard. The board remembers the view you chose.
 

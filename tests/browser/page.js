@@ -1,4 +1,5 @@
 // Stands in for Praetorium in the browser: its classes as docs/writing-plugins.md has them, and an invented shop as the store.
+import { answers as traced, TRACES } from './traces.js'
 import { boards, details, pages, widgets } from '../../plugin.js'
 
 const HOUR = 3_600_000
@@ -26,6 +27,13 @@ let times = 1
 const asked = new Set()
 /** Which queries go on now. */
 window.asks = () => [...asked].map((again) => again.query)
+/** What was asked once, with its values. */
+const once = []
+window.once = () => once
+/** Further spans of a trace come in. */
+window.adds = (id, spans) => (TRACES[id].push(...spans.map((one) => ({ ...one, began: BigInt(one.began) }))), asked.forEach((again) => again()))
+window.set = (some) => praetorium.set(some)
+window.words = () => ({ ...words })
 window.grow = (by) => ((times = by), asked.forEach((again) => again()))
 
 const wave = (n, at) => 0.5 + 0.4 * Math.sin(at / 400_000 + n) + 0.05 * Math.sin(at / 60_000 + 3 * n)
@@ -65,6 +73,7 @@ window.writeLog = (service) => {
 }
 window.reads = () => [...asked].filter((one) => one.query === 'log_panels').map((one) => one.given)
 const answers = {
+  ...traced,
   clock: () => [{ now: END }],
   tables: () => [...METRICS.map((one) => ({ table_name: one.table, table_id: one.id, create_options: semantic(one) })), { table_name: 'opentelemetry_traces' }, { table_name: 'opentelemetry_logs' }, { table_name: 'under', table_id: 0, create_options: 'physical_metric_table=true' }],
   labels: () => [...METRICS, { table: 'under' }].flatMap(({ table }) => ['service_name', 'greptime_value'].map((column_name) => ({ table_name: table, column_name }))),
@@ -72,7 +81,7 @@ const answers = {
   spans_by_service: () => SERVICES.map((service, n) => ({ service, at: END - 90_000, n: n ? 9 : 3000, errors: n % 3, last: END - n * 60_000 })),
   logs_by_service: () => [],
   metric: (given) => values(METRICS.find((one) => one.table === given.metric), given),
-  traces: () => Array.from({ length: 30 }, (_, n) => ({ id: `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
+  traces: () => Array.from({ length: 30 }, (_, n) => ({ id: ['checkout', 'import', 'one'][n] ?? `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
   log_counts: (given) => [...byService(given)].sort(([a], [b]) => a.localeCompare(b)).map(([service, rows]) => ({ service, n: rows.length, errors: rows.filter((one) => one.grade >= 17).length })),
   log_panels: (given) => [...byService(given).values()].flatMap((rows) => rows.slice(0, given.lines)).slice(0, given.limit),
   logs: (given) => matching(given).slice(0, given.limit),
@@ -90,7 +99,7 @@ if (window.histogram) {
 
 let shown
 const praetorium = {
-  words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', phone: false, touch: words.is === 'board' || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
+  words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', touch: words.is === 'board' || !!words.touch || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
   live(query, given, show) {
     const again = () => queueMicrotask(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }))
     again.query = query
@@ -98,7 +107,7 @@ const praetorium = {
     asked.add(again), again()
     return () => asked.delete(again)
   },
-  ask: async (query, given) => ({ rows: answers[query](given) }),
+  ask: async (query, given) => (once.push([query, given]), { rows: answers[query](given) }),
   set(some) {
     for (const [name, value] of Object.entries(some)) value ? (words[name] = value) : delete words[name]
     shown?.change?.()
@@ -106,6 +115,7 @@ const praetorium = {
   own: (name, id) => `${name}/${id}`,
   href: (thing) => `#${thing}`,
   page: (name, words) => `#${name}?${new URLSearchParams(words)}`,
+  phone: false,
   link(thing, ...inside) {
     const link = Object.assign(document.createElement('a'), { className: 'row who', href: `#${thing}` })
     link.append(...inside)
@@ -114,4 +124,4 @@ const praetorium = {
   title() {}, keep() {}, pin() {},
 }
 const { is = 'page' } = words
-shown = (is === 'page' ? pages.live : is === 'board' ? boards.live : is === 'details' ? details.metric : widgets[is])(document.querySelector('main'), praetorium)
+shown = (is === 'page' ? pages.live : is === 'board' ? boards.live : is === 'details' ? details.metric : is === 'log' ? details.log : widgets[is])(document.querySelector('main'), praetorium)
