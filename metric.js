@@ -5,7 +5,7 @@ import { valueOf } from './lib/metrics.js'
 import { between, now, store, timeOf, TIMES } from './lib/store.js'
 import { count, when } from './lib/words.js'
 
-const KINDS = { gauge: 'a value, shown as its mean', counter: 'a count, shown as how much in a second', histogram: 'many measurements, shown as their middle (p50) and slow end (p95)' }
+const KINDS = { gauge: 'a value, shown as its mean', counter: 'a count, shown as how much in a second', histogram: 'a histogram, with more measurements in hotter cells' }
 
 export function metric(element, praetorium) {
   const [table, service = '', time = ''] = praetorium.id.split('/')
@@ -31,8 +31,8 @@ export function metric(element, praetorium) {
       const [values, end] = [points.map((point) => point[1]), points.at(-1)]
       return `${valueOf(what, Math.min(...values))} to ${valueOf(what, Math.max(...values))}, last at ${when(end[0], now(), false)}`
     },
-    told(lines) {
-      if (!is.service && !is.label && what.kind !== 'histogram') services = lines.map((one) => one.name)
+    told(names) {
+      if (!is.service && !is.label) services = names
       drawCuts()
     },
   })

@@ -277,6 +277,31 @@
 .tel-pick {
   cursor: crosshair;
 }
+.tel-heat {
+  position: relative;
+  cursor: crosshair;
+}
+.tel-high .tel-heat {
+  height: 310px;
+}
+.tel-reading,
+.tel-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row);
+}
+.tel-scale {
+  margin-top: 6px;
+}
+.tel-scale > i {
+  width: 30%;
+  height: 6px;
+  border-radius: 2px;
+}
+.tel-reading b {
+  font-weight: 500;
+}
 /* Names stand below names and values below values; room is kept for the longest of both. */
 .tel {
   --row: 20px;

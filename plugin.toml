@@ -144,6 +144,41 @@ GROUP BY 1, 2, 3, 4
 ORDER BY 1 DESC
 LIMIT {{limit}}"""
 
+[queries.histogram]
+# Undo the running sums across bounds at each sample, then across time. If any range
+# fell the sender started over. Add the services before limiting rows, returning
+# each name just once for the picker.
+source = "store"
+every = 3
+values = { metric = "name", service_column = "name", instance = "name", service = "text", delta = "number", span = "span", from = "number", to = "number", step = "span", limit = "number" }
+sql = """
+WITH samples AS (
+  SELECT greptime_timestamp AS ts, {{service_column}} AS service, {{instance}} AS sender, le, sum(greptime_value) AS amount
+  FROM (SELECT *, '' AS __unnamed FROM {{metric}}) AS source
+  WHERE greptime_timestamp >= CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END - {{step}}
+    AND greptime_timestamp <= CASE WHEN {{to}} = 0 THEN now() ELSE to_timestamp_millis({{to}}) END
+    AND ({{service}} = '' OR {{service_column}} = {{service}})
+  GROUP BY 1, 2, 3, 4
+), buckets AS (
+  SELECT ts, service, sender, le,
+    lag(le) OVER (PARTITION BY service, sender, ts ORDER BY CAST(le AS DOUBLE)) AS lower_bound,
+    amount - lag(amount, 1, 0.0) OVER (PARTITION BY service, sender, ts ORDER BY CAST(le AS DOUBLE)) AS n
+  FROM samples
+), changes AS (
+  SELECT *, n - lag(n) OVER (PARTITION BY service, sender, lower_bound, le ORDER BY ts) AS gain
+  FROM buckets
+), counts AS (
+  SELECT *, CASE WHEN {{delta}} = 1 OR min(gain) OVER (PARTITION BY service, sender, ts) < 0 THEN n ELSE gain END AS added
+  FROM changes
+)
+SELECT CAST(date_bin({{step}}, ts) AS BIGINT) AS at, lower_bound, le, sum(added) AS n, NULL AS service
+FROM counts
+WHERE ts >= CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+GROUP BY 1, 2, 3
+UNION ALL
+SELECT DISTINCT NULL, NULL, NULL, NULL, service FROM samples
+LIMIT {{limit}}"""
+
 [queries.traces]
 source = "store"
 every = 3

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { find, groupsOf, linesOf, metricsOf, physicalOf, quantile, runOf, stepFor } from '../lib/metrics.js'
+import { find, groupsOf, histogramOf, linesOf, metricsOf, physicalOf, runOf, stepFor } from '../lib/metrics.js'
+import { first, second, sent } from './histogram.js'
 
 const options = (type, more = '') => `greptime.semantic.metric.original_name=shop.${type} greptime.semantic.metric.type=${type} ${more}on_physical_table=under`
 const row = (at, value, more = {}) => ({ at, first: at, last: at, service: 'shop', label: 'shop', instance: 'shop', mean: value, most: value, total: value, ...more })
@@ -13,6 +14,12 @@ test('the tables of a histogram are one metric, and what is no metric is none', 
     ['h', 'h_bucket', 'histogram', '', 'room'], ['jobs_total', 'jobs_total', 'counter', '', 'room'], ['shop.gauge', 'temperature', 'gauge', 'Cel', 'room']])
   assert.equal(find(all, 'shop.gauge').table, 'temperature')
   assert.equal(physicalOf(tables), 'under')
+})
+test('a declared histogram can omit its sum and its service name', () => {
+  const tables = [{ table_name: 'h_bucket', create_options: options('histogram') }, { table_name: 'h_count' }]
+  const all = metricsOf(tables, tables.map(({ table_name }) => ({ table_name, column_name: 'greptime_value' })))
+  assert.deepEqual(all.map(({ table, kind, service }) => [table, kind, service]), [['h_bucket', 'histogram', null]])
+  assert.equal(histogramOf(sent(false, '', false)).steps.get(second).total, 22)
 })
 test('a gauge is its mean in each step', () => {
   assert.deepEqual(linesOf({ kind: 'gauge' }, [row(20, 4), row(10, 2)], 1), [{ name: 'shop', points: [[10, 2], [20, 4]] }])
@@ -34,12 +41,23 @@ test('instances of a service add up in a counter and are a mean in a gauge', () 
   assert.deepEqual(linesOf({ kind: 'counter' }, rows, 1)[0].points, [[1000, 12]])
   assert.deepEqual(linesOf({ kind: 'gauge' }, rows, 1)[0].points, [[0, 0], [1000, 6]])
 })
-test('where a share of measurements lies', () => {
-  assert.equal(quantile(0.5, [[1, 0], [2, 10], [Infinity, 10]]), 1.5)
-  assert.equal(quantile(0.95, [[1, 5], [Infinity, 10]]), 1)
-  assert.equal(quantile(0.5, [[1, 0], [Infinity, 0]]), null)
-  const rows = [['1', 0], ['2', 10], ['+Inf', 10]].map(([label, total]) => row(0, total, { label }))
-  assert.deepEqual(linesOf({ kind: 'histogram', delta: true }, rows, 1).map((line) => [line.name, line.points[0][1]]), [['shop p50', 1.5], ['shop p95', 1.95]])
+for (const delta of [true, false]) test(`a ${delta ? 'delta' : 'cumulative'} histogram counts each range, including a restart within one step`, () => {
+  const rows = sent(delta)
+  assert.equal(rows.length, 3 * 3 + 2, 'one row per cell plus the service names')
+  const { steps, ranges, peak } = histogramOf(rows)
+  assert.deepEqual(ranges.map(({ low, high }) => [low, high]), [[10, Infinity], [2, 10], [-Infinity, 2]])
+  const counts = (time) => ranges.map(({ key }) => steps.get(time).cells.get(key))
+  assert.deepEqual(counts(first), [2, 5, 3])
+  assert.deepEqual(counts(second), [10, 8, 4])
+  assert.equal(steps.get(second).total, 22)
+  assert.equal(peak, 10)
+  assert.equal(steps.has(first + 30_000), false)
+  assert.deepEqual(counts(second + 30_000), [0, 0, 0])
+  assert.equal(histogramOf(sent(delta, 'shop.web')).steps.get(first).total, 8)
+})
+test('bounds that differ between senders stay separate, also in the open range', () => {
+  const { ranges } = histogramOf(['inf', '+Inf'].map((le, i) => ({ at: first, le, lower_bound: i + 1, n: 1 })))
+  assert.deepEqual(ranges.map(({ low, high }) => [low, high]), [[2, Infinity], [1, Infinity]])
 })
 test('a step is round and gives about as many as are asked for', () => {
   assert.equal(stepFor(3600), 30)

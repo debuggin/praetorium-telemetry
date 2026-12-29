@@ -26,8 +26,13 @@ hundreds of thousands of spans opens quickly too, because only the part you look
 
 **A log line.** Click it to get the line with all its attributes, and the trace it was written in, if there is one.
 
-**A metric.** Click its name to see it larger, split it by one of its labels, or pin it to a board. Counters are shown as how
-much was added per second, and histograms as their middle (p50) and slow end (p95).
+**A metric.** Click its name to see it larger, choose a service or pin it to a board. A gauge shows its mean in each
+time step. A counter shows how much was added per second. You can split either by a label.
+
+**A histogram.** Time runs across the heat map. Each row is one of the ranges the sender gave, with the highest at
+the top. The top range has no upper limit. A hotter cell means more measurements in that range and time step.
+Point at a cell or tap it to see the time, range, count and share of that step. In the details, bars beside the grid
+show the whole step. Click or tap to keep a step selected. The card adds matching ranges across the selected services.
 
 **Cards.** When you arrange a board, these are under **Add card**:
 
@@ -104,13 +109,18 @@ Praetorium only ever sends the queries in [`plugin.toml`](plugin.toml), and all 
 such as the name of a service, but it can't send a query of its own, and neither can a phone. If your GreptimeDB has users, give
 the plugin one that can only read.
 
-Every query over your data has a limit, and looks back only as far as you've chosen, or as a trace needs. Over an hour or less,
-the page asks every few seconds while somebody is looking at it, and less often over longer times.
+Every query over your data has a limit. Over an hour or less, the page asks every few seconds while somebody is
+looking at it, and less often over longer times.
+
+A histogram reads one extra step before the chosen time to get a starting count. For a cumulative histogram the
+first sample is a baseline. If any range's count falls, the sender has started over. A delta histogram already
+gives the measurements since the last sample.
 
 ## Work on it
 
 There's nothing to build. After you've changed a script, reload the page, and after you've changed `plugin.toml`, restart
-Praetorium. `node --test tests/*.test.js` runs the tests, for which you need Node 22 or newer. How plugins work is in
+Praetorium. With Node 22.13 or newer, `npm test` runs the unit tests. For the browser tests, install Chrome and run
+`npm ci` followed by `npm run test:browser`. How plugins work is in
 Praetorium's [Write a plugin](https://github.com/debuggin/praetorium/blob/main/docs/writing-plugins.md).
 
 ## License

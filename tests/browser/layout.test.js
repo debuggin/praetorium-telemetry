@@ -6,6 +6,7 @@ import { extname, join, resolve, sep } from 'node:path'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { uneven } from './level.js'
+import { from, sent, to } from '../histogram.js'
 
 const root = resolve(import.meta.dirname, '../..')
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
@@ -31,6 +32,8 @@ async function on(address, options, look, there = '.tel-chart svg') {
   const wrong = []
   try {
     const page = await context.newPage()
+    if (address.includes('histogram=')) await page.addInitScript((rows) => { window.histogram = rows },
+      [false, true].map((delta) => ({ '': sent(delta), 'shop.web': sent(delta, 'shop.web') })))
     page.on('pageerror', (e) => wrong.push(e.message))
     await page.goto(`http://127.0.0.1:${server.address().port}/tests/browser/page.html?${address}`)
     await page.locator(there).first().waitFor()
@@ -51,6 +54,80 @@ const level = async (page) => {
   }))), [])
 }
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+for (const histogram of ['delta', 'cumulative']) {
+  const detail = `is=details&id=duration_bucket//${from}-${to}&histogram=${histogram}`
+  test(`the ${histogram} histogram shows each cell, the open end and the selected time's bars`, () => on(detail, { viewport: { width: 620, height: 800 }, timezoneId: 'UTC' }, async (page) => {
+    const plot = page.locator('.tel-heat')
+    const caption = page.locator('.tel-scale > span').first()
+    assert.equal(await caption.textContent(), 'Per 30 s')
+    assert.equal(await plot.locator('path, line, polyline').count(), 0)
+    assert.match(await plot.textContent(), /> 10 ms/)
+    const cells = await plot.locator('svg > rect').evaluateAll((all) => all.map((one) => {
+      const { x, y, width, height } = one.getBoundingClientRect()
+      return { x: x + width / 2, y: y + height / 2, fill: getComputedStyle(one).fill }
+    }).sort((a, b) => a.x - b.x || a.y - b.y))
+    assert.equal(cells.length, 6)
+    assert.equal(new Set(cells.map((cell) => cell.fill)).size, 6)
+    const reading = page.locator('.tel-reading')
+    const bars = () => page.locator('.tel-spread text').allTextContents()
+    const expected = [2, 5, 3, 10, 8, 4]
+    for (const [i, { x, y }] of cells.entries()) {
+      await page.mouse.move(x, y)
+      const text = await reading.textContent()
+      assert.equal(await caption.textContent(), i < 3 ? '00:45:00' : '01:00:00')
+      assert.ok(text.includes(['> 10 ms', '2 ms – 10 ms', '≤ 2 ms'][i % 3]), text)
+      assert.ok(text.includes(`${expected[i]} of ${i < 3 ? 10 : 22}`), text)
+      assert.deepEqual(await bars(), (i < 3 ? ['2', '5', '3'] : ['10', '8', '4']))
+    }
+    await page.mouse.move((cells[0].x + cells[3].x) / 2, cells[0].y)
+    assert.match(await reading.textContent(), /No values/)
+    assert.deepEqual(await bars(), [])
+    await page.mouse.click(cells[1].x, cells[1].y)
+    await page.mouse.move(0, 0)
+    assert.match(await reading.textContent(), /5 of 10 · 50%/)
+    const services = page.getByLabel('Service', { exact: true })
+    assert.deepEqual(await services.locator('option').allTextContents(), ['All services', 'shop.stock', 'shop.web'])
+    await services.selectOption('shop.web')
+    assert.match(await reading.textContent(), /4 of 8 · 50%/)
+    await level(page)
+  }))
+}
+test('a finger on a histogram card reads the cell without opening the details', () => on(`top=duration&from=${from}&to=${to}&histogram=delta`, PHONE, async (page) => {
+  const plot = page.locator('.tel-heat')
+  await plot.scrollIntoViewIfNeeded()
+  const { x, y, width, height } = await plot.locator('svg > rect').first().boundingBox()
+  await page.touchscreen.tap(x + width / 2, y + height / 2)
+  assert.match(await page.locator('.tel-reading').textContent(), /> 10 ms\d+ of \d+ · [\d.]+%/)
+  assert.equal(new URL(page.url()).hash, '')
+  await level(page)
+}))
+test('a narrow histogram keeps the ticks of its neighbours, both ends and the full step width', () => on(
+  `top=duration&from=${from + 240000}&to=${to + 240000}&histogram=delta`, { viewport: { width: 2560, height: 720 } }, async (page) => {
+    const ticks = (n) => page.locator('.tel-metric').nth(n).locator('svg text[text-anchor=middle]').allTextContents()
+    assert.equal((await ticks(1)).length, 2)
+    assert.deepEqual(await ticks(0), await ticks(1))
+    const plot = page.locator('.tel-heat')
+    const cells = await plot.locator('svg > rect').evaluateAll((all) => all.map((one) => one.getBBox()).sort((a, b) => a.x - b.x).map(({ x, width }) => ({ x, width })))
+    assert.ok(Math.abs((cells[3].x - cells[0].x) / 30 - cells[0].width) < 0.01)
+    // Even when there isn't room to label every range.
+    await page.evaluate(() => {
+      const rows = window.histogram[1]['']
+      for (const row of rows) if (row.le === '1e999') row.lower_bound = 4096
+      const bounds = [10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 64, 128, 256, 384, 512, 1024]
+      bounds.slice(1).forEach((le, i) => rows.push({ ...rows[0], lower_bound: bounds[i], le, n: 0 }))
+      rows.push({ ...rows[0], lower_bound: 1024, le: 2048, n: 167 }, { ...rows[0], lower_bound: 2048, le: 4096, n: 1001 })
+      window.grow(1)
+    })
+    const labels = await plot.locator('text[text-anchor=end]').allTextContents()
+    assert.ok(labels.length < 20)
+    assert.deepEqual([labels[0], labels.at(-1)], ['> 4096 ms', '≤ 2 ms'])
+    const before = await plot.boundingBox()
+    const cell = await plot.locator('svg > rect').nth(3).boundingBox()
+    await page.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2)
+    assert.match(await page.locator('.tel-reading').first().textContent(), /^1024 ms – 2048 ms167 of 1,178/)
+    assert.deepEqual(await plot.boundingBox(), before)
+    await level(page)
+  }))
 const SCREENS = { '1920 by 1080': [{ viewport: { width: 1920, height: 1080 } }, 4], '2560 by 720': [{ viewport: { width: 2560, height: 720 } }, 8], '3840 by 2160': [{ viewport: { width: 3840, height: 2160 } }, 8], 'half a screen': [{ viewport: { width: 900, height: 1000 } }, 2], 'a phone': [PHONE, 1] }
 
 for (const [name, [options, columns]] of Object.entries(SCREENS)) {

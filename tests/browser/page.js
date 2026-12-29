@@ -58,6 +58,16 @@ const answers = {
   logs: () => Array.from({ length: 30 }, (_, n) => ({ at: String(BigInt(END - n * 9000) * 1_000_000n), service: 'shop.stock', level: 'INFO', grade: n % 5 ? 9 : 17, body: 'Only 3 left of item 142. '.repeat(1 + 4 * (n % 3)), trace: '', span: '' })),
 }
 
+if (window.histogram) {
+  const table = 'duration_bucket'
+  const senders = ['shop.web', 'shop.stock']
+  METRICS.unshift({ table, id: 99, name: 'duration', unit: 'ms', kind: 'histogram', senders })
+  const tables = answers.tables()
+  tables[0].create_options += ` greptime.semantic.metric.temporality=${words.histogram}`
+  answers.tables = () => [...tables, { table_name: 'duration_sum' }, { table_name: 'duration_count' }]
+  answers.histogram = ({ service, delta }) => window.histogram[delta][service]
+}
+
 let shown
 const praetorium = {
   words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', phone: false, touch: words.is === 'board' || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
