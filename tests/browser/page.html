@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The plugin with an invented shop</title>
+<link rel="icon" href="data:," />
+<style>
+  :root {
+    --ground: #0b0b0c; --card: #151517; --raised: #1e1e21; --well: #101012; --line: #29292d; --line-strong: #46464c;
+    --ink: #f1efec; --ink-2: #b4b2af; --ink-3: #8d8b89; --ember: #ff7a2f; --warm: #b5673e; --ash: #6d6c6b; --steel: #93abc6; --red: #f2554d;
+    --tone-1: #ffdcc7; --tone-2: #ffb083; --tone-3: #ff7a2f; --tone-4: #de6826; --tone-5: #bc5520; --tone-6: #9e4619;
+  }
+  * { box-sizing: border-box }
+  html, body { height: 100%; margin: 0 }
+  body { background: var(--ground); color: var(--ink); font: 400 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums }
+  main { height: 100% }
+  h2, h3, p { margin: 0; font-size: 14px; font-weight: 500 }
+  button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit }
+  a { color: inherit; text-decoration: none }
+  .card { border: 1px solid var(--line); border-radius: 18px; background: var(--card) }
+  .card > header { display: flex; align-items: center; gap: 10px; min-height: 30px; margin-bottom: 10px }
+  .push { margin-left: auto }
+  .quiet { color: var(--ink-3) }
+  .small { font-size: 12.5px }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .lines { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: var(--n, 2) }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+  .pill { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px }
+  .pill.tight { height: 26px; font-size: 12.5px }
+  .field { height: 32px; min-width: 0; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; background: var(--well); color: inherit }
+  .who { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 10px }
+  .scroll { overflow: auto; min-height: 0; scrollbar-gutter: stable }
+  svg text { fill: var(--ink-3); font-size: 11.5px }
+  @media (pointer: coarse) { .small, svg text { font-size: 14px } }
+</style>
+<link rel="stylesheet" href="../../plugin.css" />
+<main></main>
+<script type="module" src="page.js"></script>

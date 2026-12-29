@@ -1,0 +1,79 @@
+// Stands in for Praetorium in the browser: its classes as docs/writing-plugins.md has them, and an invented shop as the store.
+import { details, pages, widgets } from '../../plugin.js'
+
+const HOUR = 3_600_000
+const END = Date.now()
+const SERVICES = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
+/** Name, unit, kind, and how many of the services send it. */
+const METRICS = [
+  ...['kernel_cores|{core}', 'kernel_utilization|1', 'total_cores|{core}', 'user_cores|{core}', 'utilization|1'].map((one) => [`process.cpu.${one}`, 'gauge', 8]),
+  ...['read_bytes|By', 'read_ops|{op}', 'write_bytes|By', 'write_ops|{op}'].map((one) => [`process.io.${one}`, 'counter', 5]),
+  ...['limit|By', 'peak_working_set|By', 'working_set|By', 'working_set_to_commit_ratio|1'].map((one) => [`process.memory.${one}`, 'gauge', 6]),
+  ['process.open_handles|{handle}', 'gauge', 8], ['process.thread.count|{thread}', 'gauge', 8],
+  ...Array.from({ length: 14 }, (_, n) => [`shop.orders.${'abcdefghijklmn'[n]}_waiting_for_a_very_long_time_per_sec|{order}/s`, 'gauge', 1 + (n % 3)]),
+  ['nightly.rows.progress_ratio|1', 'gauge', 1], ['nightly.rows.written|{row}', 'counter', 1], ['system.cpu.utilization|1', 'gauge', 8],
+].map(([one, kind, senders], id) => {
+  const [name, unit] = one.split('|')
+  return { name, unit, kind, id: id + 1, table: name.replaceAll('.', '_'), senders: SERVICES.slice(8 - senders) }
+})
+/** Changes what the store answers: every value is so many times as large. */
+let times = 1
+const asked = new Set()
+window.grow = (by) => ((times = by), asked.forEach((again) => again()))
+
+const wave = (n, at) => 0.5 + 0.4 * Math.sin(at / 400_000 + n) + 0.05 * Math.sin(at / 60_000 + 3 * n)
+function values(metric, { service, span }) {
+  const step = 30_000
+  return metric.senders.filter((one) => !service || one === service).flatMap((name, n) => {
+    const all = []
+    let sum = 0
+    // Some run the whole time, some for a while, and some have stopped long ago.
+    for (let at = Math.floor((END - span * 1000) / step) * step; at <= END; at += step) {
+      const part = (END - at) / HOUR
+      if ((n % 3 === 1 && part < 0.4) || (n % 3 === 2 && part > 0.2 && part < 0.6)) continue
+      const size = (metric.unit === 'By' ? 3e9 : metric.unit === '1' ? 1 / times : 40) * times
+      const value = metric.kind === 'counter' ? (sum += size * wave(n, at)) : size * wave(n, at)
+      all.push({ at, service: name, label: name, instance: name, mean: value, most: value, total: value, first: at, last: at })
+    }
+    return all
+  })
+}
+const semantic = (one) => `greptime.semantic.metric.original_name=${one.name} greptime.semantic.metric.unit=${one.unit} greptime.semantic.metric.type=${one.kind} on_physical_table=under`
+const answers = {
+  clock: () => [{ now: END }],
+  tables: () => [...METRICS.map((one) => ({ table_name: one.table, table_id: one.id, create_options: semantic(one) })), { table_name: 'opentelemetry_traces' }, { table_name: 'opentelemetry_logs' }, { table_name: 'under', table_id: 0, create_options: 'physical_metric_table=true' }],
+  labels: () => [...METRICS, { table: 'under' }].flatMap(({ table }) => ['service_name', 'greptime_value'].map((column_name) => ({ table_name: table, column_name }))),
+  metrics_by_service: () => METRICS.flatMap((one) => one.senders.map((service) => ({ service, id: one.id, last: END }))),
+  spans_by_service: () => SERVICES.map((service, n) => ({ service, at: END - n * 90_000, n: 9, errors: n % 3, last: END - n * 60_000 })),
+  logs_by_service: () => [],
+  metric: (given) => values(METRICS.find((one) => one.table === given.metric), given),
+  traces: () => Array.from({ length: 30 }, (_, n) => ({ id: `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
+  logs: () => Array.from({ length: 30 }, (_, n) => ({ at: String(BigInt(END - n * 9000) * 1_000_000n), service: 'shop.stock', level: 'INFO', grade: n % 5 ? 9 : 17, body: 'Only 3 left of item 142. '.repeat(1 + 4 * (n % 3)), trace: '', span: '' })),
+}
+
+const words = Object.fromEntries(new URLSearchParams(location.search))
+let shown
+const praetorium = {
+  words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', phone: false, pins: true, sets: true,
+  live(query, given, show) {
+    const again = () => queueMicrotask(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }))
+    asked.add(again), again()
+    return () => asked.delete(again)
+  },
+  ask: async (query, given) => ({ rows: answers[query](given) }),
+  set(some) {
+    for (const [name, value] of Object.entries(some)) value ? (words[name] = value) : delete words[name]
+    shown?.change?.()
+  },
+  own: (name, id) => `${name}/${id}`,
+  href: (thing) => `#${thing}`,
+  page: () => '#',
+  link(thing, ...inside) {
+    const link = Object.assign(document.createElement('a'), { className: 'row who', href: `#${thing}` })
+    link.append(...inside)
+    return link
+  },
+  title() {}, keep() {}, pin() {},
+}
+const { is = 'page' } = words
+shown = (is === 'page' ? pages.live : is === 'details' ? details.metric : widgets[is])(document.querySelector('main'), praetorium)

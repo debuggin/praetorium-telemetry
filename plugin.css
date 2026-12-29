@@ -96,6 +96,31 @@
   color: var(--ink);
 }
 
+/* The page has one grid: the services, the metrics, and in its halves the traces and the logs. */
+.tel-page > * {
+  --columns: 1;
+}
+@container tel (min-width: 620px) {
+  .tel-page > * {
+    --columns: 2;
+  }
+}
+@container tel (min-width: 1080px) {
+  .tel-page > * {
+    --columns: 4;
+  }
+}
+@container tel (min-width: 2300px) {
+  .tel-page > * {
+    --columns: 8;
+  }
+}
+.tel-page > :is(.tel-services, .tel-metrics) {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 12px;
+}
+
 /* Services */
 .tel-services {
   display: grid;
@@ -103,8 +128,10 @@
   gap: 8px;
 }
 .tel-page > .tel-services {
-  max-height: 268px;
+  /* Two rows, and enough of a third to see that there are more; a bar would take the grid its width. */
+  max-height: 274px;
   overflow: auto;
+  scrollbar-width: none;
 }
 .tel-services > .tel-nothing {
   grid-column: 1 / -1;
@@ -113,10 +140,13 @@
   display: grid;
   gap: 6px;
   min-width: 0;
+  padding: 12px 18px;
+}
+/* On a board they stand in a card already. */
+.tel-widget .tel-service {
   padding: 10px 14px;
-  border: 1px solid var(--line);
+  border-top-color: var(--line);
   border-radius: 10px;
-  background: var(--card);
 }
 .tel-service[aria-pressed='true'] {
   border-color: var(--ember);
@@ -142,21 +172,41 @@
   margin: 4px 0 8px !important;
   padding-inline: 4px;
 }
-.tel-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr));
-  gap: 12px;
-}
-.tel-metric {
+.tel .tel-group {
   display: flex;
-  flex-direction: column;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 -4px;
+  padding-inline: 4px;
+}
+.tel .tel-group:first-child {
+  margin-top: 0;
+}
+.tel-metrics > :is(.tel-none, .tel-nothing) {
+  grid-column: 1 / -1;
+}
+/* The name, the curve and the rows of its lines: all but the last have one height, so they stand level in a row of cards. */
+.tel-metric {
   min-width: 0;
-  height: 236px;
-  padding: 12px 16px 8px;
+  padding: 12px 18px;
 }
 .tel-metric > header {
   min-height: 24px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+}
+.tel-metric > header > .push {
+  flex: none;
+}
+.tel-metric > .tel-body {
+  min-height: calc(146px + var(--lines, 1) * var(--row));
+}
+.tel-metric .tel-chart {
+  flex: none;
+  height: 140px;
+}
+.tel-metric .tel-legend {
+  grid-template-columns: minmax(0, 1fr);
 }
 .tel-metric > header > a {
   display: flex;
@@ -171,7 +221,8 @@
   align-items: baseline;
   gap: 12px;
 }
-.tel-now:not(:has(:not(:empty))) {
+/* Several lines have their values in their rows. */
+.tel-now:has(> .tel-value:empty) {
   display: none;
 }
 .tel-now > .tel-value {
@@ -179,19 +230,15 @@
   font-weight: 300;
   letter-spacing: -0.02em;
 }
-.tel-now > .tel-value:empty {
-  display: none;
-}
 .tel-body {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
-.tel-high {
+.tel-high .tel-chart {
   flex: none;
-  height: 300px;
-  margin: 8px 0;
+  height: 260px;
 }
 .tel-curve {
   display: flex;
@@ -210,14 +257,19 @@
 .tel-pick {
   cursor: crosshair;
 }
+/* Names stand below names and values below values; room is kept for the longest of both. */
+.tel {
+  --row: 20px;
+}
 .tel-legend {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  max-height: 38px;
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--name) + var(--value) + 30px), 1fr));
+  grid-auto-rows: minmax(var(--row), auto);
+  gap: 0 24px;
+  min-height: 0;
+  margin-top: 6px;
   overflow: auto;
-  scrollbar-width: none;
 }
 /* The letters of a scale stand before the lines that cross them. */
 .tel-tick {
@@ -226,39 +278,54 @@
   stroke-width: 4px;
 }
 .tel-key {
-  display: flex;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) minmax(var(--value), auto);
   align-items: center;
-  gap: 6px;
+  gap: 0 8px;
   min-width: 0;
-  max-width: 100%;
   color: var(--ink-2);
 }
+.tel-key:is(span) {
+  display: block;
+  padding-left: 16px;
+}
+button.tel-key:hover {
+  color: var(--ink);
+}
 .tel-key > i {
-  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 9px;
 }
 .tel-key > b {
-  flex: none;
   font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.tel-key > b:not(.quiet) {
   color: var(--ink);
 }
 .tel-key[aria-pressed='false'] {
   opacity: 0.45;
 }
-.tel-values {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 14px;
+/* On a board the curve has at least half, and the rows that find no place are scrolled to. */
+.tel-full .tel-legend {
+  max-height: 50%;
+  max-height: round(down, 50%, var(--row));
+  scrollbar-gutter: stable;
+}
+/* At the side there is room to say more of each. */
+.tel-high .tel-legend {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 12px;
+  font-size: 14px;
+}
+.tel-high .tel-key {
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
-.tel-values > b {
-  font-weight: 500;
-}
-.tel-values > .small {
-  grid-column: 1 / -1;
+.tel-high .tel-key > .small {
+  grid-column: 2 / -1;
 }
 
 /* Traces and logs */
@@ -285,6 +352,7 @@
 .tel-line {
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: start;
   gap: 2px 10px;
   width: 100%;
   padding: 7px 10px;
@@ -544,6 +612,9 @@
   .tel-far > .number {
     font-size: 32px;
   }
+  .tel .tel-key {
+    grid-template-columns: 8px minmax(0, 1fr);
+  }
   .tel-key > b {
     display: none;
   }
@@ -555,11 +626,16 @@
   }
 }
 @media (pointer: coarse) {
-  .tel-legend {
-    max-height: 48px;
+  .tel {
+    --row: 24px;
   }
   .tel :is(.tel-key, .tel-fold, .tel-what, summary) {
     min-height: 44px;
+  }
+  /* On the page a card opens at the side, where its lines are large enough to be hit. */
+  .tel .tel-metric .tel-key {
+    min-height: 0;
+    pointer-events: none;
   }
   .tel-span > .tel-fold {
     width: 32px;

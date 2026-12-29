@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { find, linesOf, metricsOf, physicalOf, quantile, runOf, stepFor } from '../lib/metrics.js'
+import { find, groupsOf, linesOf, metricsOf, physicalOf, quantile, runOf, stepFor } from '../lib/metrics.js'
 
 const options = (type, more = '') => `greptime.semantic.metric.original_name=shop.${type} greptime.semantic.metric.type=${type} ${more}on_physical_table=under`
 const row = (at, value, more = {}) => ({ at, first: at, last: at, service: 'shop', label: 'shop', instance: 'shop', mean: value, most: value, total: value, ...more })
@@ -56,4 +56,8 @@ test('how far the last run is, and how long it still takes', () => {
   assert.equal(runOf(done, 100, 60 * MIN, { step: 60 }).state, 'ended')
   assert.equal(runOf(done, [], 4 * MIN, { step: 60 }).part, null)
   assert.equal(runOf([], 100, 0, { step: 60 }), null)
+})
+test('metrics stand in groups by what their names begin with, and none is alone where others are near', () => {
+  const names = ['go_gc_pauses_total', 'http.server.request.duration', 'process.cpu.time', 'process.cpu.utilization', 'process.memory.page_faults', 'process.memory.page_faults.rate', 'process.open_handles', 'process.thread.count', 'system.cpu.utilization', 'up']
+  assert.deepEqual(groupsOf(names.map((name) => ({ name }))).map(({ name, metrics }) => [name, metrics.length]), [['go', 1], ['http', 1], ['process', 2], ['process.cpu', 2], ['process.memory', 2], ['system', 1], ['up', 1]])
 })

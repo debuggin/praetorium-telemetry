@@ -1,6 +1,6 @@
 // A metric at the side: its curve in full, cut by service or label, and the ways to a board.
-import { curve, curveHead } from './lib/curve.js'
-import { choice, fill, h, nothing, put, say } from './lib/dom.js'
+import { curve } from './lib/curve.js'
+import { choice, h, nothing, put, say } from './lib/dom.js'
 import { valueOf } from './lib/metrics.js'
 import { between, now, store, timeOf, TIMES } from './lib/store.js'
 import { count, when } from './lib/words.js'
@@ -18,22 +18,19 @@ export function metric(element, praetorium) {
   const tools = h('div.bar.tel-tools')
   const cuts = h('div.bar.tel-tools')
   const away = h('p.tel-away', { role: 'alert', hidden: true })
-  const head = curveHead()
   const place = h('div.tel-body.tel-high')
-  const table_ = h('div')
   const board = h('div.bar.tel-tools')
-  element.append(h('div.tel.tel-inner', h('header.tel-top', about, tools, cuts), away, head.row, place, table_, board))
+  element.append(h('div.tel.tel-inner', h('header.tel-top', about, tools, cuts), away, place, board))
   it.onAway((message) => ((away.hidden = !message), say(away, message)))
   let services = []
   const line = curve(place, it, 'metric', {
-    head,
     pick: (from, to) => (Object.assign(is, { from, to }), show()),
+    about({ points }) {
+      const [values, end] = [points.map((point) => point[1]), points.at(-1)]
+      return `${valueOf(what, Math.min(...values))} to ${valueOf(what, Math.max(...values))}, last at ${when(end[0], now(), false)}`
+    },
     told(lines) {
       if (!is.service && !is.label && what.kind !== 'histogram') services = lines.map((one) => one.name)
-      fill(table_, lines, (one) => one.name, (one) => {
-        const [values, end] = [one.points.map((point) => point[1]), one.points.at(-1)]
-        return h('div.tel-values', h('span.cut', one.name), h('b', valueOf(what, end[1])), h('span.quiet.small', `${valueOf(what, Math.min(...values))} to ${valueOf(what, Math.max(...values))}, last at ${when(end[0], now(), false)}`))
-      })
       drawCuts()
     },
   })
