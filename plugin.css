@@ -121,6 +121,8 @@
   position: fixed;
   inset: 8px 8px 8px auto;
   width: min(320px, 100% - 56px);
+  min-width: 0;
+  max-width: none;
   height: auto;
   max-height: none;
   margin: 0;
@@ -198,7 +200,7 @@
   position: relative;
   grid-column: 1;
   grid-row: 1;
-  margin: 0 4% 0 36%;
+  margin: 0 28px 0 calc(32% + 28px);
   height: 1px;
   background: var(--line-strong);
 }
@@ -217,8 +219,6 @@
 }
 .tel-labels .tel-dots {
   background: none;
-  overflow: clip;
-  overflow-clip-margin: 12px;
 }
 @container services (max-width: 760px) {
   .tel-service > :first-child {
@@ -230,7 +230,7 @@
   .tel-dots {
     grid-row: 2;
     grid-column: 1 / -1;
-    margin: 12px 24px;
+    margin: 12px 28px;
   }
 }
 @container services (max-width: 480px) {
