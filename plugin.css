@@ -115,45 +115,85 @@
     --columns: 8;
   }
 }
-.tel-page > :is(.tel-services, .tel-metrics) {
+.tel-page > .tel-metrics {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 12px;
 }
-.tel-page > .tel-services {
-  grid-template-columns: repeat(min(var(--columns), var(--services, 8)), minmax(0, 1fr));
+/* The page and the board share their choices. On a small screen the menu opens over the page. */
+.tel-menu {
+  display: flex;
+  height: 100%;
+  gap: 12px;
 }
-
-/* Services */
+.tel-menu > .tel-page {
+  flex: 1;
+  min-width: 0;
+}
+.tel-side[popover] {
+  position: fixed;
+  inset: 8px 8px 8px auto;
+  width: min(320px, 100% - 56px);
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+}
+.tel-side[popover]::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+.tel .tel-title {
+  font-size: 20px;
+}
+.tel h2, .tel-part {
+  overflow-wrap: anywhere;
+}
+.tel-touch :is(.tel-open, .tel-older, .tel-news) {
+  min-height: 44px;
+}
 .tel-services {
+  container: services / inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: 8px;
-}
-.tel-page > .tel-services {
-  /* Two rows, and enough of a third to see that there are more; a bar would take the grid its width. */
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  align-content: start;
+  gap: 0 14px;
   max-height: 274px;
   overflow: auto;
-  scrollbar-width: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  padding: 0 14px 6px;
 }
-.tel-services > .tel-nothing {
+.tel-widget .tel-services {
+  max-height: none;
+  border: 0;
+  padding: 0;
+}
+.tel-services > * {
   grid-column: 1 / -1;
 }
 .tel-service {
   display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px 18px;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
-/* On a board they stand in a card already. */
-.tel-widget .tel-service {
-  padding: 10px 14px;
-  border-top-color: var(--line);
-  border-radius: 10px;
+.tel-service > time {
+  min-width: 15ch;
 }
-.tel-service[aria-pressed='true'] {
-  border-color: var(--ember);
-  background: var(--raised);
+.tel-labels {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 34px;
+  background: var(--card);
 }
 .tel-name {
   display: flex;
@@ -161,13 +201,60 @@
   gap: 8px;
   min-width: 0;
 }
-.tel-name > .push {
-  flex: none;
+.tel-service > :first-child {
+  grid-column: 1;
+  grid-row: 1;
+  width: 32%;
+  text-align: left;
 }
-.tel-bars {
-  display: block;
-  width: 100%;
-  height: 24px;
+.tel-dots {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0 4% 0 36%;
+  height: 1px;
+  background: var(--line-strong);
+}
+.tel-dots > * {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.tel-dots > i {
+  border-radius: 50%;
+  background: var(--steel);
+}
+.tel-dots > i.tel-bad {
+  background: var(--red);
+}
+.tel-labels .tel-dots {
+  background: none;
+  overflow: clip;
+  overflow-clip-margin: 12px;
+}
+@container services (max-width: 760px) {
+  .tel-service > :first-child {
+    width: 100%;
+  }
+  .tel-service > time {
+    min-width: 0;
+  }
+  .tel-dots {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 12px 24px;
+  }
+}
+@container services (max-width: 480px) {
+  .tel-service {
+    column-gap: 6px;
+    font-size: 12px;
+  }
+  .tel-service > time {
+    font-size: 12px;
+    max-width: 8ch;
+  }
 }
 
 /* Metrics */
@@ -795,16 +882,16 @@ button.tel-key:hover {
     flex-direction: column;
     gap: 8px;
   }
-  .tel-side {
+  .tel-board > .tel-side {
     display: grid;
     flex: none;
     gap: 4px;
     padding: 0;
   }
-  .tel-side > h2 {
+  .tel-board > .tel-side > h2 {
     display: none;
   }
-  .tel-parts {
+  .tel-board .tel-parts {
     display: flex;
     gap: 4px;
     margin: 0;
@@ -812,7 +899,7 @@ button.tel-key:hover {
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .tel-part {
+  .tel-board .tel-part {
     flex: none;
     width: auto;
     margin: 0;
@@ -820,7 +907,7 @@ button.tel-key:hover {
     border: 1px solid var(--line);
     border-radius: 99px;
   }
-  .tel-part[aria-pressed='true']::before {
+  .tel-board .tel-part[aria-pressed='true']::before {
     display: none;
   }
   .tel-rest {

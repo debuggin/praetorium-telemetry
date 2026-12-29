@@ -1,9 +1,10 @@
 // The page: who reports, and below it the metrics, traces and logs of the time, service and text one asks for.
-import { choice, h, nothing, put, root, say } from './lib/dom.js'
+import { h, nothing, put, root, say } from './lib/dom.js'
 import { metricGrid } from './lib/grid.js'
 import { logList, traceList } from './lib/lists.js'
 import { services } from './lib/services.js'
-import { between, now, store, timeOf, TIMES } from './lib/store.js'
+import { filters } from './lib/side.js'
+import { store, timeOf } from './lib/store.js'
 import { count } from './lib/words.js'
 
 export function live(element, praetorium) {
@@ -14,9 +15,11 @@ export function live(element, praetorium) {
   const set = (some, step = true) => praetorium.set(some, { step })
 
   const away = h('p.tel-away', { role: 'alert', hidden: true })
-  const times = h('div')
-  const errors = h('div')
-  const service = h('div')
+  const { side, draw, report } = filters(praetorium, word)
+  const open = h('button.pill.tel-open', { type: 'button', onclick: () => side.showPopover() }, 'Filters')
+  const title = h('h2')
+  const scope = h('span.small.quiet.cut')
+  const names = ['Metrics', 'Traces', 'Logs'].map(() => h('h2'))
   let typing = 0
   const text = h('input.field.tel-filter', { type: 'search', placeholder: 'Filter by text or trace id', 'aria-label': 'Filter metrics, traces and logs by text', value: word('text'), oninput: () => {
     clearTimeout(typing)
@@ -27,13 +30,22 @@ export function live(element, praetorium) {
   const metricsCount = h('span.quiet.small')
   const more = h('button.pill.tight', { type: 'button', hidden: true, onclick: () => metrics.more() }, 'Show more')
   const page = root('tel-page scroll', praetorium.touch)
-  element.append(page)
+  const menu = root('tel-menu', praetorium.touch)
+  menu.append(side, page)
+  element.append(menu)
+  const width = new ResizeObserver(() => {
+    const narrow = menu.clientWidth <= 760 || praetorium.phone
+    open.hidden = !narrow
+    side.toggleAttribute('popover', narrow)
+  })
+  width.observe(menu)
 
   const reports = services(who, it, {
     time: () => timeOf(words()),
     chosen: () => word('service'),
     choose: (name) => set({ service: name === word('service') ? '' : name }),
     told: () => metrics.draw(),
+    draw: report,
   })
   const metrics = metricGrid(praetorium, it, reports, {
     word, scroll: page, open: () => word('metrics') === 'all',
@@ -46,18 +58,19 @@ export function live(element, praetorium) {
   })
   const traces = traceList(praetorium, it, word)
   const logs = logList(praetorium, it, word)
-  const card = (name, { box }) => h('section.card.tel-card', h('header', h('h2', name)), box)
-  page.append(h('div.bar.tel-bar', times, errors, service, text), away, who,
-    h('header.bar.tel-head', h('h2', 'Metrics'), metricsCount, allMetrics), metrics.box, more,
-    h('div.tel-two', card('Traces', traces), card('Logs', logs)))
+  const card = (name, { box }) => h('section.card.tel-card', h('header', name), box)
+  page.append(h('header.bar.tel-bar', open, title, scope, text), away, who,
+    h('header.bar.tel-head', names[0], metricsCount, allMetrics), metrics.box, more,
+    h('div.tel-two', card(names[1], traces), card(names[2], logs)))
   praetorium.keep('page', page)
 
   function drawBar() {
-    const time = timeOf(words())
-    put(times, choice('Time', TIMES.map(([value, says]) => [value, says]), time.word, (value) => set({ last: value === '1h' ? '' : value, from: '', to: '' })),
-      time.live ? null : h('button.pill.tight.on', { type: 'button', 'data-tip': 'Back to now', onclick: () => set({ from: '', to: '' }) }, between(time.from, time.to, now()), ' ×'))
-    put(errors, choice('Level', [['', 'All'], ['warn', 'Warnings'], ['error', 'Errors']], word('level'), (value) => set({ level: value })))
-    put(service, word('service') ? h('button.pill.tight.on', { type: 'button', 'data-tip': 'All services', onclick: () => set({ service: '' }) }, word('service'), ' ×') : null)
+    draw()
+    const service = word('service')
+    say(title, service || 'Services')
+    title.classList.toggle('tel-title', !!service)
+    say(scope, service ? 'Activity' : 'Choose a service to see its metrics, traces and logs')
+    ;['Metrics', 'Traces', 'Logs'].forEach((name, n) => say(names[n], service ? `${name} of ${service}` : name))
     if (document.activeElement !== text) text.value = word('text')
   }
   function ask(fresh = false) {
@@ -98,6 +111,7 @@ export function live(element, praetorium) {
     },
     end() {
       clearTimeout(typing)
+      width.disconnect()
       metrics.end()
       reports.end()
       it.end()
