@@ -32,11 +32,12 @@
   .lines { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: var(--n, 2) }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
   .pill { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px }
-  .pill.tight { height: 26px; font-size: 12.5px }
+  .pill.tight { height: 26px; padding: 0 11px; font-size: 12.5px }
   praetorium-filters { display: flex; flex-wrap: wrap; gap: 8px 16px }
   .choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; gap: 4px; width: max-content }
-  .choices > button { text-align: center; white-space: nowrap }
-  praetorium-filters > .choices > button { display: grid; grid-template-columns: var(--widest); place-items: center }
+  .choices > button { justify-content: center; text-align: center; white-space: nowrap }
+  praetorium-filters > .choices > button { display: grid; grid-template-columns: var(--widest, max-content); place-items: center }
+  praetorium-filters > .choices > button > span { width: max-content }
   .field { height: 32px; min-width: 0; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; background: var(--well); color: inherit }
   .who { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 10px }
   .scroll { overflow: auto; min-height: 0; scrollbar-gutter: stable }
