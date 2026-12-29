@@ -8,7 +8,6 @@ import { store, timeOf } from './lib/store.js'
 
 export function live(element, praetorium, board = false) {
   const it = store(praetorium)
-  let looked = ''
   const words = () => praetorium.words
   const word = (name) => words()[name] ?? ''
   const set = (some, step = true) => praetorium.set(some, { step })
@@ -17,6 +16,7 @@ export function live(element, praetorium, board = false) {
   const away = h('p.tel-away', { role: 'alert', hidden: true })
   const { side, draw, report, view, bar } = filters(praetorium, word)
   const open = h('button.pill.tel-open', { type: 'button', onclick: () => side.showPopover() }, 'Services & view')
+  const title = h('h2')
   const scope = h('span.small.quiet')
   let typing = 0
   const text = h('input.field.tel-filter', { type: 'search', placeholder: 'Filter by text or trace id', 'aria-label': 'Filter metrics, traces and logs by text', value: word('text'), oninput: () => {
@@ -40,17 +40,19 @@ export function live(element, praetorium, board = false) {
   const reports = services(who, it, {
     time: () => timeOf(words()),
     chosen: () => word('service'),
-    choose: (name) => set({ service: name === word('service') ? '' : name }),
-    told: () => metrics.draw(),
-    draw: report,
+    choose: (service) => set({ service }),
+    told: (all) => {
+      report(all)
+      if (!page.hidden) metrics.draw()
+    },
   })
   const furtherDown = h('div.tel-further', { hidden: true })
   const metrics = metricGrid(praetorium, it, reports, {
-    word, scroll: page, open: () => true, told: ({ more }) => (furtherDown.hidden = !more),
+    word, scroll: page, told: (more) => (furtherDown.hidden = !more),
   })
   const traces = traceList(praetorium, it, word)
   const logs = logList(praetorium, it, word)
-  page.append(h('header.bar', h('h2', 'Services'), scope), who, metrics.box, furtherDown)
+  page.append(h('header.bar', title, scope), who, metrics.box, furtherDown)
   const views = { metrics: page, traces: h('section.card.tel-card', traces.box), logs: logs.box }
   rest.append(views.traces, views.logs)
   const near = new IntersectionObserver((all) => {
@@ -65,7 +67,8 @@ export function live(element, praetorium, board = false) {
   function drawBar() {
     draw()
     for (const [key, box] of Object.entries(views)) box.hidden = key !== view()
-    say(scope, word('service') ? 'Activity' : 'Choose a service to see its metrics, traces and logs')
+    say(title, word('service') ? 'Activity' : 'Services')
+    say(scope, word('service') ? '' : 'Choose a service to see its metrics, traces and logs')
     if (document.activeElement !== text) text.value = word('text')
   }
   function ask(fresh = false) {
@@ -89,7 +92,7 @@ export function live(element, praetorium, board = false) {
     if (message && !it.knows) page.append((nowhere = nothing('Nothing to show until the store answers', true)))
   })
   drawBar()
-  looked = asked()
+  let looked = asked()
   let began = false
   it.know(() => {
     nowhere?.remove()
@@ -104,7 +107,6 @@ export function live(element, praetorium, board = false) {
       traces.anew()
       logs.anew()
       ask(true)
-      reports.show()
     },
     end() {
       clearTimeout(typing)

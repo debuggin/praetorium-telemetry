@@ -138,7 +138,7 @@ for (const [name, [options, columns]] of Object.entries(SCREENS)) {
     assert.equal(new Set(lefts).size, columns)
     assert.ok(lefts.length >= 4 && lefts.length % columns === 0, `${lefts.length} cards in ${columns} columns`)
   }))
-  test(`on ${name} all metrics stand in groups, and level`, () => on('metrics=all', options, async (page) => {
+  test(`on ${name} all metrics stand in groups, and level`, () => on('', options, async (page) => {
     for (let n = 0; n < 4; n++) {
       await level(page)
       await page.locator('.tel-page').evaluate((one) => (one.scrollTop += one.clientHeight * 0.8))
@@ -146,7 +146,7 @@ for (const [name, [options, columns]] of Object.entries(SCREENS)) {
     }
   }))
 }
-test('groups and the metrics in them go by name, after those of the settings', () => on('metrics=all&top=shop.orders.c_waiting_for_a_very_long_time_per_sec', { viewport: { width: 1920, height: 1080 } }, async (page) => {
+test('groups and the metrics in them go by name, after those of the settings', () => on('top=shop.orders.c_waiting_for_a_very_long_time_per_sec', { viewport: { width: 1920, height: 1080 } }, async (page) => {
   await page.locator('.tel-page').evaluate((one) => (one.scrollTop = one.scrollHeight))
   await page.locator('.tel-place').nth(31).waitFor({ state: 'attached' })
   const said = await page.locator('.tel-place').evaluateAll((all) => all.flatMap((one) => {
@@ -391,6 +391,7 @@ test('log panels scroll independently, keep their lines under the finger and sho
 
 test('service points signal errors and the timeline uses common positions and sizes', () => on('', { colorScheme: 'dark', viewport: { width: 1920, height: 1080 } }, async (page) => {
   const shop = part(page, 'shop.checkout')
+  assert.equal(await shop.count(), 1)
   assert.equal(await shop.textContent(), 'shop.checkout')
   assert.equal(await shop.locator('circle').count(), 2)
   const red = (one) => getComputedStyle(one).fill
