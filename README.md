@@ -12,9 +12,8 @@ reporting, their metrics, their traces and their logs. It also has four cards fo
 errors were in it. Click one and everything below shows only that service. You can choose another length of time, from 15
 minutes to 7 days, and show only warnings or errors. If you type a text, you get the metrics and spans with that in their name
 and the logs that say it, or the trace with that id. To look closer at a moment, drag over it in any curve, and click the time
-at the top to get back to now. New traces and logs come in by themselves. While your pointer is on a list or you've scrolled
-down in it, the list stays put and tells you how many are new. The page starts with the metrics people usually look for first,
-such as processor and memory, and **All** shows every one the store has, in groups by name.
+at the top to get back to now. New traces and logs come in by themselves. The page starts with the metrics people usually
+look for first, such as processor and memory, and **All** shows every one the store has, in groups by name.
 
 **On a board.** The same page can stand beside the cards of a
 [board](https://github.com/debuggin/praetorium/blob/main/docs/boards.md), for a screen you use by finger. Click **Arrange**, then
@@ -22,12 +21,10 @@ such as processor and memory, and **All** shows every one the store has, in grou
 logs, and also the time, the services and the errors you want to see. When you come back later, it opens with what you looked at
 last.
 
-**A trace.** Click a trace to open it at the side as a tree of spans over time. Click a span to see its attributes, its events
-and its logs. **Failed** leaves only the spans that failed and those they're in, and **Show this time** takes you to the
-metrics and logs from while the trace ran. Traces with hundreds of thousands of spans open just as quickly, because only the
-part you unfold is loaded.
+**A trace.** Click a trace to see its spans over time, and a span to see its attributes, its events and its logs. A trace with
+hundreds of thousands of spans opens quickly too, because only the part you look at is loaded.
 
-**A log line.** Click it to get the line with all its attributes, and the trace and the span it was written in.
+**A log line.** Click it to get the line with all its attributes, and the trace it was written in, if there is one.
 
 **A metric.** Click its name to see it larger, split it by one of its labels, or pin it to a board. Counters are shown as how
 much was added per second, and histograms as their middle (p50) and slow end (p95).
