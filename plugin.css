@@ -860,7 +860,6 @@ button.tel-key:hover {
 }
 .tel-touch .tel-pills .pill {
   height: 44px;
-  min-width: 44px;
   font-size: 14px;
 }
 .tel-pills .tel-title {
