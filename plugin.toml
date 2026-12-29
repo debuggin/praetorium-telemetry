@@ -294,6 +294,46 @@ SELECT * FROM {{table}}
 WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id = {{id}}
 LIMIT 1"""
 
+# Count the whole selection, including services that have no lines among the newest ones on screen.
+[queries.log_counts]
+source = "store"
+every = 3
+values = { table = "name", span = "span", from = "number", to = "number", service = "text", text = "text", level = "number" }
+sql = """
+SELECT coalesce(service_name, '') AS service, count(*) AS n,
+  sum(CASE WHEN severity_number >= 17 THEN 1 ELSE 0 END) AS errors
+FROM {{table}}
+WHERE timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+  AND ({{service}} = '' OR service_name = {{service}})
+  AND ({{level}} = 0 OR severity_number >= {{level}})
+  AND ({{text}} = '' OR trace_id = {{text}} OR strpos(lower(body), lower({{text}})) > 0)
+GROUP BY 1
+ORDER BY 1
+LIMIT 10000"""
+
+# One page for each visible service. A busy service cannot use up another one's share.
+[queries.log_panels]
+source = "store"
+every = 3
+values = { table = "name", span = "span", from = "number", to = "number", services = "texts", text = "text", level = "number", lines = "number", limit = "number" }
+sql = """
+SELECT at, service, level, grade, body, trace, span
+FROM (
+  SELECT CAST(timestamp AS BIGINT) AS at, coalesce(service_name, '') AS service, severity_text AS level,
+    severity_number AS grade, body, trace_id AS trace, span_id AS span,
+    row_number() OVER (PARTITION BY coalesce(service_name, '') ORDER BY timestamp DESC) AS position
+  FROM {{table}}
+  WHERE timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+    AND timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+    AND coalesce(service_name, '') IN {{services}}
+    AND ({{level}} = 0 OR severity_number >= {{level}})
+    AND ({{text}} = '' OR trace_id = {{text}} OR strpos(lower(body), lower({{text}})) > 0)
+) ranked
+WHERE position <= {{lines}}
+ORDER BY service, position
+LIMIT {{limit}}"""
+
 [queries.logs]
 source = "store"
 every = 3
