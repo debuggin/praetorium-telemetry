@@ -295,6 +295,9 @@
   flex: none;
   grid-template-columns: minmax(0, 1fr);
 }
+.tel-metric .tel-legend:empty {
+  min-height: calc(var(--lines) * var(--row));
+}
 .tel-metric > header > a {
   display: flex;
   min-width: 0;

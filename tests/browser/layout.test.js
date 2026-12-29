@@ -227,6 +227,16 @@ test('a board begins with what is now, whatever time was left there', () => on('
 test('nothing moves when the lines come, when a number grows or when one points at a curve', () => on('', { viewport: { width: 1920, height: 1080 } }, async (page) => {
   const places = () => page.evaluate(() => [...document.querySelectorAll('.tel-metric, .tel-chart, .tel-key > .cut, .tel-card')].map((one) => { const { left, top, width, height } = one.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join() }))
   const was = await places()
+  const heights = await page.locator('.tel-chart').first().evaluate((plot) => {
+    const legend = plot.nextElementSibling
+    const labels = [...legend.children]
+    const drawn = plot.clientHeight
+    legend.replaceChildren()
+    const waiting = plot.clientHeight
+    legend.append(...labels)
+    return { waiting, drawn }
+  })
+  assert.equal(heights.waiting, heights.drawn)
   const high = await page.locator('.tel-metric').first().evaluate((one) => [one.getBoundingClientRect().height, (one.querySelector('.tel-curve').hidden = true, one.parentElement.querySelectorAll('.tel-curve').forEach((all) => (all.hidden = true)), one.getBoundingClientRect().height)])
   assert.ok(Math.abs(high[0] - high[1]) <= 1, `with lines ${high[0]}, before them ${high[1]}`)
   await page.evaluate(() => document.querySelectorAll('.tel-curve').forEach((one) => (one.hidden = false)))
