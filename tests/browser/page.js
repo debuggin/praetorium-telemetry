@@ -5,7 +5,7 @@ const HOUR = 3_600_000
 const END = Date.now()
 const ALL = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
 /** Name, unit, kind, and how many of the services send it. */
-const { lines, services, ...words } = Object.fromEntries(new URLSearchParams(location.search))
+const { lines, services, writers, ...words } = Object.fromEntries(new URLSearchParams(location.search))
 /** With `lines` every metric has so many. */
 const SENDERS = lines && [...ALL, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
 /** With `services` only so many report. */
@@ -46,16 +46,36 @@ function values(metric, { service, span }) {
   })
 }
 const semantic = (one) => `greptime.semantic.metric.original_name=${one.name} greptime.semantic.metric.unit=${one.unit} greptime.semantic.metric.type=${one.kind} on_physical_table=under`
+// Each writer has an independent history. Only the first sends errors, the second warnings.
+const writersOf = Array.from({ length: Number(writers ?? 3) }, (_, n) => ALL[n] ?? `shop.worker.${n}`)
+const logs = writersOf.flatMap((service, n) => Array.from({ length: 30 }, (_, i) => ({
+  service, at: String(BigInt(END - i * 9000 - n) * 1_000_000n), grade: i === 0 && n < 2 ? 17 - 4 * n : 9,
+  body: `item ${n}.${i}`, span: '', trace: '',
+})))
+logs.push({ service: 'yesterday', at: String(BigInt(END - 24 * HOUR) * 1_000_000n), grade: 9, body: 'an older entry' })
+function matching({ service, services, span, level, text, from, to }) {
+  return logs.filter((one) => (!service || one.service === service) && (!services || services.includes(one.service)) &&
+    one.grade >= level && one.body.includes(text) && Number(one.at) / 1e6 > (from || END - span * 1000) && Number(one.at) / 1e6 <= (to || END))
+    .sort((a, b) => Number(b.at) - Number(a.at))
+}
+const byService = (given) => Map.groupBy(matching(given), (one) => one.service)
+window.writeLog = (service) => {
+  logs.push({ service, at: String(BigInt(END) * 1_000_000n + BigInt(logs.length)), grade: 17, body: 'new entry' })
+  asked.forEach((again) => again())
+}
+window.reads = () => [...asked].filter((one) => one.query === 'log_panels').map((one) => one.given)
 const answers = {
   clock: () => [{ now: END }],
   tables: () => [...METRICS.map((one) => ({ table_name: one.table, table_id: one.id, create_options: semantic(one) })), { table_name: 'opentelemetry_traces' }, { table_name: 'opentelemetry_logs' }, { table_name: 'under', table_id: 0, create_options: 'physical_metric_table=true' }],
   labels: () => [...METRICS, { table: 'under' }].flatMap(({ table }) => ['service_name', 'greptime_value'].map((column_name) => ({ table_name: table, column_name }))),
   metrics_by_service: () => METRICS.flatMap((one) => one.senders.map((service) => ({ service, id: one.id, last: END }))),
-  spans_by_service: () => SERVICES.map((service, n) => ({ service, at: END - n * 90_000, n: 9, errors: n % 3, last: END - n * 60_000 })),
+  spans_by_service: () => SERVICES.map((service, n) => ({ service, at: END - 90_000, n: n ? 9 : 3000, errors: n % 3, last: END - n * 60_000 })),
   logs_by_service: () => [],
   metric: (given) => values(METRICS.find((one) => one.table === given.metric), given),
   traces: () => Array.from({ length: 30 }, (_, n) => ({ id: `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
-  logs: () => Array.from({ length: 30 }, (_, n) => ({ at: String(BigInt(END - n * 9000) * 1_000_000n), service: 'shop.stock', level: 'INFO', grade: n % 5 ? 9 : 17, body: 'Only 3 left of item 142. '.repeat(1 + 4 * (n % 3)), trace: '', span: '' })),
+  log_counts: (given) => [...byService(given)].map(([service, rows]) => ({ service, n: rows.length, errors: rows.filter((one) => one.grade >= 17).length })),
+  log_panels: (given) => [...byService(given).values()].flatMap((rows) => rows.slice(0, given.lines)).slice(0, given.limit),
+  logs: (given) => matching(given).slice(0, given.limit),
 }
 
 if (window.histogram) {
@@ -74,6 +94,7 @@ const praetorium = {
   live(query, given, show) {
     const again = () => queueMicrotask(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }))
     again.query = query
+    again.given = given
     asked.add(again), again()
     return () => asked.delete(again)
   },

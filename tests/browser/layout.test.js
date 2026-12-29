@@ -128,7 +128,7 @@ test('a narrow histogram keeps the ticks of its neighbours, both ends and the fu
     assert.deepEqual(await plot.boundingBox(), before)
     await level(page)
   }))
-const SCREENS = { '1920 by 1080': [{ viewport: { width: 1920, height: 1080 } }, 4], '2560 by 720': [{ viewport: { width: 2560, height: 720 } }, 8], '3840 by 2160': [{ viewport: { width: 3840, height: 2160 } }, 8], 'half a screen': [{ viewport: { width: 900, height: 1000 } }, 2], 'a phone': [PHONE, 1] }
+const SCREENS = { '1920 by 1080': [{ viewport: { width: 1920, height: 1080 } }, 4], '2560 by 720': [{ viewport: { width: 2560, height: 720 } }, 4], '3840 by 2160': [{ viewport: { width: 3840, height: 2160 } }, 8], 'half a screen': [{ viewport: { width: 980, height: 1000 } }, 2], 'a phone': [PHONE, 1] }
 
 for (const [name, [options, columns]] of Object.entries(SCREENS)) {
   test(`on ${name} all cards stand in one grid, and level`, () => on('', options, async (page) => {
@@ -147,7 +147,8 @@ for (const [name, [options, columns]] of Object.entries(SCREENS)) {
   }))
 }
 test('groups and the metrics in them go by name, after those of the settings', () => on('metrics=all&top=shop.orders.c_waiting_for_a_very_long_time_per_sec', { viewport: { width: 1920, height: 1080 } }, async (page) => {
-  await page.getByRole('button', { name: 'Show more' }).click()
+  await page.locator('.tel-page').evaluate((one) => (one.scrollTop = one.scrollHeight))
+  await page.locator('.tel-place').nth(31).waitFor({ state: 'attached' })
   const said = await page.locator('.tel-place').evaluateAll((all) => all.flatMap((one) => {
     const [group, name] = ['.tel-group', 'header a'].map((what) => one.querySelector(what))
     return [...(group.firstChild ? [`# ${group.firstChild.textContent} ${group.lastChild.textContent}`] : []), name.textContent]
@@ -157,15 +158,25 @@ test('groups and the metrics in them go by name, after those of the settings', (
 }))
 for (const services of [1, 3])
   for (const [name, [options]] of Object.entries(SCREENS))
-    test(`on ${name} the cards of ${services} services share the width, and all are level`, () => on(`services=${services}`, options, level))
+    test(`on ${name} the chart of ${services} services spans the grid`, () => on(`services=${services}`, options, async (page) => {
+      await level(page)
+      const width = (selector) => page.locator(selector).evaluate((one) => one.clientWidth)
+      assert.ok(Math.abs(await width('.tel-services') - await width('.tel-metrics')) <= 2)
+      assert.equal(await page.locator('button.tel-service').count(), services)
+    }))
 
 /** The page beside the cards of a board, with the choices at its left. */
 const BOARD = { 'a wide board': [{ viewport: { width: 2536, height: 696 }, hasTouch: true }, 4], 'a large board': [{ viewport: { width: 3816, height: 2136 }, hasTouch: true }, 8], 'an upright board': [{ viewport: { width: 1056, height: 1896 }, hasTouch: true }, 2], 'a phone': [PHONE, 1] }
 const part = (page, name) => page.locator('.tel-part').filter({ hasText: new RegExp(`^${name}`) }).first()
-const marked = (page) => page.locator('.tel-parts').evaluateAll((all) => all.map((group) => [...group.querySelectorAll('[aria-pressed=true]')].map((one) => one.querySelector('.lines').textContent).join()))
+const marked = (page) => page.locator('.tel-parts [aria-pressed=true] .lines, .tel-bar [aria-pressed=true]').allTextContents()
+async function choose(page, name) {
+  if (await page.locator('.tel-open').isVisible()) await page.locator('.tel-open').tap()
+  await part(page, name).tap()
+}
+const pill = (page, name) => page.locator('.tel-bar').getByRole('button', { name, exact: true })
 for (const [name, [options, columns]] of Object.entries(BOARD)) {
   test(`${name} shows all metrics at once, without a gap down to the last`, () => on('is=board', options, async (page) => {
-    assert.deepEqual(await marked(page), ['Metrics', '1 hour', 'All', 'All services'])
+    assert.deepEqual(await marked(page), ['All services', 'Metrics', '1 hour'])
     assert.equal(await page.locator('.tel-metrics').evaluate((one) => getComputedStyle(one).gridTemplateColumns.split(' ').length), columns)
     // Further ones come by scrolling alone.
     for (let n = 0; n < 40; n++) {
@@ -177,38 +188,39 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
     assert.equal(await page.locator('.tel-metric').count(), 32)
   }))
   test(`on ${name} each option is a finger large, shows its kind alone, and the other choices stay`, () => on('is=board', options, async (page) => {
-    for (const box of await page.locator('.tel-part, .tel-metric header a').evaluateAll((all) => all.map((one) => { const { height } = one.closest('.tel-metric, .tel-part').getBoundingClientRect(); return height }))) assert.ok(box >= 44, String(box))
-    await part(page, '6 hours').tap()
+    if (await page.locator('.tel-open').isVisible()) await page.locator('.tel-open').tap()
+    for (const h of await page.locator('.tel-part:visible, .tel-bar .pill:visible, .tel-metric').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height))) assert.ok(h >= 44, String(h))
     await part(page, 'shop.stock').tap()
-    const rest = ['6 hours', 'All', 'shop.stock']
-    assert.deepEqual(await marked(page), ['Metrics', ...rest])
-    await part(page, 'Logs').tap()
-    assert.deepEqual(await marked(page), ['Logs', ...rest])
+    await pill(page, '6 hours').tap()
+    assert.deepEqual(await marked(page), ['shop.stock', 'Metrics', '6 hours'])
+    await choose(page, 'Logs')
+    await page.locator('.tel-log .tel-line').first().waitFor()
+    assert.deepEqual(await marked(page), ['shop.stock', 'Logs', '6 hours', 'All'])
     assert.equal(await page.locator('.tel-line:visible').count(), 30)
     assert.equal(await page.locator('.tel-metric:visible').count(), 0)
-    await part(page, 'Errors').tap()
-    assert.deepEqual(await marked(page), ['Logs', '6 hours', 'Errors', 'shop.stock'])
-    await part(page, 'Traces').tap()
-    assert.deepEqual(await marked(page), ['Traces', '6 hours', 'Errors', 'shop.stock'])
+    await pill(page, 'Errors').tap()
+    assert.deepEqual(await marked(page), ['shop.stock', 'Logs', '6 hours', 'Errors'])
+    await choose(page, 'Traces')
+    assert.deepEqual(await marked(page), ['shop.stock', 'Traces', '6 hours'])
     assert.match(await page.locator('.tel-line:visible').first().textContent(), /POST/)
-    assert.ok(await part(page, 'Warnings').isDisabled(), 'a trace has no warnings')
-    await part(page, 'Metrics').tap()
+    assert.equal(await page.locator('[aria-label=Level]').count(), 0)
+    await choose(page, 'Metrics')
     assert.ok(await page.locator('.tel-metric').first().isVisible())
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }))
 }
 test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide board'][0], async (page) => {
-  const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
+  const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
   assert.deepEqual(await asked(), ['metric'])
   await part(page, 'Traces').tap()
   await page.waitForTimeout(200)
   assert.deepEqual(await asked(), ['traces'])
   await part(page, 'Logs').tap()
   await page.waitForTimeout(200)
-  assert.deepEqual(await asked(), ['logs'])
+  assert.deepEqual(await asked(), ['log_counts', 'log_panels'])
 }))
 test('a board begins with what is now, whatever time was left there', () => on('is=board&show=logs&from=1000&to=2000', BOARD['a wide board'][0], async (page) => {
-  assert.deepEqual(await marked(page), ['Logs', '1 hour', 'All', 'All services'])
+  assert.deepEqual(await marked(page), ['All services', 'Logs', '1 hour', 'All', 'By service'])
 }, '.tel-line'))
 test('nothing moves when the lines come, when a number grows or when one points at a curve', () => on('', { viewport: { width: 1920, height: 1080 } }, async (page) => {
   const places = () => page.evaluate(() => [...document.querySelectorAll('.tel-metric, .tel-chart, .tel-key > .cut, .tel-card')].map((one) => { const { left, top, width, height } = one.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join() }))

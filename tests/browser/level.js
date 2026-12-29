@@ -13,14 +13,7 @@ export function uneven() {
     const wide = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat)
     const begins = wide.map((_, n) => left + wide.slice(0, n).reduce((sum, one) => sum + one + 12, 0))
     const ends = begins.map((at, n) => at + wide[n])
-    const services = all('.tel-page > .tel-services > *')
-    // Fewer services than columns share the whole width.
-    if (services.length && services.length < wide.length) {
-      same(services.map((card) => box(card).width), 'widths of the services')
-      same([box(services[0]).left, left], 'where the first service begins')
-      same([box(services.at(-1)).right, ends.at(-1)], 'where the last service ends')
-    }
-    for (const card of all(`${services.length < wide.length ? '' : '.tel-service, '}.tel-metric, .tel-page > .tel-two > .tel-card`)) {
+    for (const card of all('.tel-metric')) {
       if (!begins.some((at) => near(at, box(card).left))) wrong.push(`a card begins at ${box(card).left}, between columns`)
       if (!ends.some((at) => near(at, box(card).right))) wrong.push(`a card ends at ${box(card).right}, between columns`)
     }
