@@ -890,7 +890,10 @@ button.tel-key:hover {
   flex: 0 1 auto;
   min-width: 0;
 }
-.tel-part > .tel-bad, .tel-open {
+.tel-part[data-errors] circle {
+  fill: var(--red);
+}
+.tel-open {
   flex: none;
   white-space: nowrap;
 }
