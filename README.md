@@ -9,10 +9,11 @@ reporting, their metrics, their traces and their logs. It also has four cards fo
 ## What it shows
 
 **The page.** At the top are the services that sent something in the last hour, each with how much came in and how many
-errors were in it. Click one and everything below shows only that service. You can choose another length of time, show only
-warnings or errors, and type a text: it looks for metrics and spans with that in their name, for logs that say it, or for the
-trace with that id. To look closer at a moment, drag over it in any curve. New traces and logs come in by themselves. While
-your pointer is on a list or you've scrolled down in it, the list stays put and tells you how many are new.
+errors were in it. Click one and everything below shows only that service. You can choose another length of time, from 15
+minutes to 7 days, and show only warnings or errors. If you type a text, you get the metrics and spans with that in their name
+and the logs that say it, or the trace with that id. To look closer at a moment, drag over it in any curve, and click the time
+at the top to get back to now. New traces and logs come in by themselves. While your pointer is on a list or you've scrolled
+down in it, the list stays put and tells you how many are new.
 
 **A trace.** Click a trace to open it at the side as a tree of spans over time. Click a span to see its attributes, its events
 and its logs. **Failed** leaves only the spans that failed and those they're in, and **Show this time** takes you to the
@@ -38,12 +39,28 @@ put your runs into the settings, as shown below.
 
 ## Install it
 
-You need a Praetorium that has plugins, and a GreptimeDB that Praetorium's machine can reach.
+You need a Praetorium that has [plugins](https://github.com/debuggin/praetorium/blob/main/docs/plugins.md), and a GreptimeDB
+that Praetorium's machine can reach.
 
 1. Put this repository into the folder `plugins` in [Praetorium's data
-   folder](https://github.com/debuggin/praetorium/blob/main/docs/settings.md#the-data-folder), and call its folder `telemetry`.
-2. If your GreptimeDB isn't at `http://127.0.0.1:4000`, add its address to Praetorium's `settings.toml`, as shown below.
-3. Restart Praetorium. **Telemetry** is now at the end of the menu.
+   folder](https://github.com/debuggin/praetorium/blob/main/docs/settings.md#the-data-folder), and call its folder
+   `telemetry`. In PowerShell on Windows:
+
+   ```powershell
+   git clone https://github.com/debuggin/praetorium-telemetry.git "$env:LOCALAPPDATA\praetorium\plugins\telemetry"
+   ```
+
+   On Linux:
+
+   ```sh
+   git clone https://github.com/debuggin/praetorium-telemetry.git ~/.local/share/praetorium/plugins/telemetry
+   ```
+
+2. If your GreptimeDB isn't at `http://127.0.0.1:4000`, add its address to `settings.toml` in the data folder, as shown below.
+3. Restart Praetorium: `~/.praetorium/praetorium stop`, then `~/.praetorium/praetorium`. **Telemetry** is now at the end of
+   the menu.
+
+To get a newer version, run `git pull` in the plugin's folder and restart Praetorium.
 
 If your programs don't send anything yet, GreptimeDB's documentation tells you [how to send OpenTelemetry to
 it](https://docs.greptime.com/user-guide/ingest-data/for-observability/opentelemetry/). Traces have to be sent with the header
@@ -51,7 +68,8 @@ it](https://docs.greptime.com/user-guide/ingest-data/for-observability/opentelem
 
 ## Settings
 
-All of them go into Praetorium's `settings.toml`, and you only need the ones you want to change. Restart Praetorium afterwards.
+All of them go into Praetorium's `settings.toml`, which is in its data folder. Create the file if it isn't there. You only need
+the settings you want to change, and Praetorium has to be restarted afterwards.
 
 ```toml
 [plugins.telemetry.sources.store]
@@ -83,7 +101,7 @@ such as the name of a service, but it can't send a query of its own, and neither
 the plugin one that can only read.
 
 Every query over your data has a limit, and looks back only as far as you've chosen, or as a trace needs. Over an hour or less,
-the page asks every three seconds while somebody is looking at it, and less often over longer times.
+the page asks every few seconds while somebody is looking at it, and less often over longer times.
 
 ## Work on it
 
