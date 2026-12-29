@@ -33,6 +33,10 @@
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
   .pill { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px }
   .pill.tight { height: 26px; font-size: 12.5px }
+  praetorium-filters { display: flex; flex-wrap: wrap; gap: 8px 16px }
+  .choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; gap: 4px; width: max-content }
+  .choices > button { text-align: center; white-space: nowrap }
+  praetorium-filters > .choices > button { display: grid; grid-template-columns: var(--widest); place-items: center }
   .field { height: 32px; min-width: 0; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; background: var(--well); color: inherit }
   .who { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 10px }
   .scroll { overflow: auto; min-height: 0; scrollbar-gutter: stable }
@@ -41,4 +45,12 @@
 </style>
 <link rel="stylesheet" href="../../plugin.css" />
 <main></main>
+<script>
+  customElements.define('praetorium-filters', class extends HTMLElement {
+    connectedCallback() {
+      const words = this.querySelectorAll(':scope > .choices > button > span')
+      this.style.setProperty('--widest', Math.max(...Array.from(words, (word) => word.getBoundingClientRect().width)) + 'px')
+    }
+  })
+</script>
 <script type="module" src="page.js"></script>

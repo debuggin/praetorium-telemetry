@@ -326,18 +326,21 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
 for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...PHONE, colorScheme: 'light' }]]) {
   test(`log panels and the stream follow time, service and level on the ${is}`, () => on(`is=${is}&show=logs`, options, async (page) => {
     const services = ['shop.web', 'shop.checkout', 'shop.stock']
-    const buttons = await page.locator('.tel-pills button').evaluateAll((all) => all.map((one) => {
+    const groups = page.locator('praetorium-filters > .choices[role=group]')
+    assert.deepEqual(await groups.evaluateAll((all) => all.map((one) => one.ariaLabel)), ['Time', 'Level', 'Logs'])
+    const buttons = await groups.locator('button.pill.tight:has(> span)').evaluateAll((all) => all.map((one) => {
       const { left, right, top, height, width } = one.getBoundingClientRect()
-      return { left, right, top, height, width, align: getComputedStyle(one).textAlign }
+      const label = one.firstElementChild.getBoundingClientRect()
+      return { left, right, top, height, width, centre: (label.left + label.right) / 2 }
     }))
     assert.equal(buttons.length, 10)
     for (const button of buttons) {
       assert.ok(Math.abs(button.width - buttons[0].width) < 1 && button.height >= 44)
-      assert.equal(button.top, buttons[0].top)
-      assert.equal(button.align, 'center')
+      assert.ok(Math.abs(button.centre - (button.left + button.right) / 2) < 1)
+      if (is === 'board') assert.equal(button.top, buttons[0].top)
     }
     const gap = (n) => buttons[n].left - buttons[n - 1].right
-    assert.ok(gap(5) > gap(1) && gap(8) > gap(1))
+    if (is === 'board') assert.ok(gap(5) > gap(1) && gap(8) > gap(1))
     assert.deepEqual(await logNames(page), services.toSorted())
     const first = page.locator('.tel-log').first()
     assert.match(await page.locator('.tel-log').last().locator('header').textContent(), /30 lines1 error$/)

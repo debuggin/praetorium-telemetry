@@ -31,10 +31,9 @@
 .tel-bar > .tel-filter {
   margin-left: auto;
 }
-.tel-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.tel .choices {
+  max-width: 100%;
+  overflow-x: auto;
 }
 .tel-away {
   padding: 10px 14px;
@@ -856,19 +855,8 @@ button.tel-key:hover {
   flex: none;
   white-space: nowrap;
 }
-.tel-filters {
-  display: grid;
-  flex: none;
-  column-gap: 4px;
-}
-.tel-filters .tel-choice {
-  display: grid;
-  grid-template-columns: subgrid;
-}
-.tel-pills .pill {
-  justify-content: center;
-  text-align: center;
-  white-space: nowrap;
+.tel-pills > praetorium-filters {
+  min-width: 0;
 }
 .tel-touch .tel-pills .pill {
   height: 44px;
