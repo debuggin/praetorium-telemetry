@@ -1,0 +1,309 @@
+# The telemetry plugin for Praetorium: services, metrics, traces and logs from a GreptimeDB that takes OpenTelemetry.
+# You set your own address and your own values in Praetorium's settings.toml, see README.md; nothing here has to change.
+interface = 1
+name = "Telemetry"
+style = "plugin.css"
+
+[settings]
+# The metrics that stand on top of the page, by their names, such as "process.cpu.utilization". Empty: those the store has.
+top = []
+# Long runs whose progress the card "Long runs" shows, each with name, service, done and of. README.md shows one.
+runs = []
+# The tables, for a store that was told other names.
+traces = "opentelemetry_traces"
+logs = "opentelemetry_logs"
+
+[sources.store]
+kind = "greptimedb"
+url = "http://127.0.0.1:4000/v1/sql?db=public"
+
+[pages.live]
+name = "Telemetry"
+icon = "M2 10h3.5l2.5-6 4 12 2.5-6H18"
+
+[widgets.metric]
+name = "Metric"
+page = "live"
+size = [460, 260]
+
+[widgets.errors]
+name = "Latest errors"
+page = "live"
+size = [620, 370]
+
+[widgets.progress]
+name = "Long runs"
+page = "live"
+size = [460, 230]
+
+[widgets.services]
+name = "Services"
+page = "live"
+size = [620, 370]
+
+[details.trace]
+name = "Trace"
+
+[details.metric]
+name = "Metric"
+
+[details.log]
+name = "Log"
+
+# Every query only reads, names its span of time and has a limit. A time is either the last so many seconds (`span`, with
+# `from` and `to` 0) or fixed, in milliseconds since 1970.
+
+[queries.clock]
+# What time it is for the store; a phone or another PC may have another.
+source = "store"
+values = {}
+sql = "SELECT CAST(now() AS BIGINT) / 1000000 AS now"
+
+[queries.tables]
+source = "store"
+every = 30
+values = {}
+sql = """
+SELECT table_name, table_id, engine, create_options
+FROM information_schema.tables
+WHERE table_schema = database()
+ORDER BY table_name
+LIMIT 20000"""
+
+[queries.labels]
+source = "store"
+every = 30
+values = {}
+sql = """
+SELECT table_name, column_name
+FROM information_schema.columns
+WHERE table_schema = database() AND (semantic_type = 'TAG' OR column_name = 'greptime_value')
+ORDER BY table_name, column_name
+LIMIT 200000"""
+
+[queries.spans_by_service]
+source = "store"
+every = 3
+values = { table = "name", span = "span", from = "number", to = "number", step = "span" }
+sql = """
+SELECT service_name AS service, CAST(date_bin({{step}}, timestamp) AS BIGINT) / 1000000 AS at,
+  count(*) AS n, sum(CASE WHEN span_status_code = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) AS errors,
+  CAST(max(timestamp_end) AS BIGINT) / 1000000 AS last
+FROM {{table}}
+WHERE timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+GROUP BY 1, 2
+ORDER BY at DESC
+LIMIT 10000"""
+
+[queries.logs_by_service]
+source = "store"
+every = 3
+values = { table = "name", span = "span", from = "number", to = "number", step = "span" }
+sql = """
+SELECT service_name AS service, CAST(date_bin({{step}}, timestamp) AS BIGINT) / 1000000 AS at,
+  count(*) AS n, sum(CASE WHEN severity_number >= 17 THEN 1 ELSE 0 END) AS errors,
+  CAST(max(timestamp) AS BIGINT) / 1000000 AS last
+FROM {{table}}
+WHERE timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+GROUP BY 1, 2
+ORDER BY at DESC
+LIMIT 10000"""
+
+[queries.metrics_by_service]
+# Every metric is a table of its own over one that holds them all: that one tells at once which of them report, and for whom.
+source = "store"
+every = 5
+values = { table = "name", span = "span", from = "number", to = "number" }
+sql = """
+SELECT service_name AS service, __table_id AS id, CAST(max(greptime_timestamp) AS BIGINT) AS last
+FROM {{table}}
+WHERE greptime_timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND greptime_timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+GROUP BY 1, 2
+ORDER BY 1, 2
+LIMIT 50000"""
+
+[queries.metric]
+# One value for each step of time, service, label and instance; `service_column`, `label` and `instance` are columns of the
+# metric, and the same one may be given for all of them.
+source = "store"
+every = 3
+values = { metric = "name", service_column = "name", label = "name", instance = "name", service = "text", span = "span", from = "number", to = "number", step = "span", limit = "number" }
+sql = """
+SELECT CAST(date_bin({{step}}, greptime_timestamp) AS BIGINT) AS at, {{service_column}} AS service, {{label}} AS label,
+  {{instance}} AS instance, avg(greptime_value) AS mean, max(greptime_value) AS most, sum(greptime_value) AS total,
+  CAST(min(greptime_timestamp) AS BIGINT) AS first, CAST(max(greptime_timestamp) AS BIGINT) AS last
+FROM {{metric}}
+WHERE greptime_timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND greptime_timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+  AND ({{service}} = '' OR {{service_column}} = {{service}})
+GROUP BY 1, 2, 3, 4
+ORDER BY 1 DESC
+LIMIT {{limit}}"""
+
+[queries.traces]
+source = "store"
+every = 3
+values = { table = "name", span = "span", from = "number", to = "number", service = "text", text = "text", errors = "number", limit = "number" }
+sql = """
+SELECT trace_id AS id, CAST(min(timestamp) AS BIGINT) AS began, CAST(max(timestamp_end) AS BIGINT) AS ended, count(*) AS spans,
+  sum(CASE WHEN span_status_code = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) AS errors,
+  max(CASE WHEN parent_span_id IS NULL OR parent_span_id = '' THEN span_name END) AS name,
+  max(CASE WHEN parent_span_id IS NULL OR parent_span_id = '' THEN service_name END) AS service,
+  min(service_name) AS other
+FROM {{table}}
+WHERE timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+GROUP BY trace_id
+HAVING ({{service}} = '' OR sum(CASE WHEN service_name = {{service}} THEN 1 ELSE 0 END) > 0)
+  AND ({{text}} = '' OR trace_id = {{text}} OR sum(CASE WHEN strpos(lower(span_name), lower({{text}})) > 0 THEN 1 ELSE 0 END) > 0)
+  AND ({{errors}} = 0 OR sum(CASE WHEN span_status_code = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) > 0)
+ORDER BY ended DESC, id
+LIMIT {{limit}}"""
+
+[queries.traces_whole]
+# The same for some traces by their ids: what began before the span of time that one looks at.
+source = "store"
+every = 3
+values = { table = "name", ids = "texts", since = "number" }
+sql = """
+SELECT trace_id AS id, CAST(min(timestamp) AS BIGINT) AS began, CAST(max(timestamp_end) AS BIGINT) AS ended, count(*) AS spans,
+  sum(CASE WHEN span_status_code = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) AS errors,
+  max(CASE WHEN parent_span_id IS NULL OR parent_span_id = '' THEN span_name END) AS name,
+  max(CASE WHEN parent_span_id IS NULL OR parent_span_id = '' THEN service_name END) AS service,
+  min(service_name) AS other
+FROM {{table}}
+WHERE trace_id IN {{ids}} AND timestamp > to_timestamp_millis({{since}})
+GROUP BY trace_id
+LIMIT 1000"""
+
+[queries.trace_spans]
+source = "store"
+every = 3
+values = { table = "name", trace = "text", since = "number", limit = "number" }
+sql = """
+SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
+  duration_nano AS took, span_status_code AS status, span_status_message AS message
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}})
+ORDER BY timestamp, span_id
+LIMIT {{limit}}"""
+
+[queries.trace_top]
+# The spans whose parent has not arrived, or that have none.
+source = "store"
+every = 3
+values = { table = "name", trace = "text", since = "number", limit = "number" }
+sql = """
+SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
+  duration_nano AS took, span_status_code AS status, span_status_message AS message
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}})
+  AND (parent_span_id IS NULL OR parent_span_id = '' OR parent_span_id NOT IN (
+    SELECT span_id FROM {{table}} WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id IS NOT NULL))
+ORDER BY timestamp, span_id
+LIMIT {{limit}}"""
+
+[queries.trace_children]
+source = "store"
+values = { table = "name", trace = "text", since = "number", parent = "text", skip = "number", limit = "number" }
+sql = """
+SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
+  duration_nano AS took, span_status_code AS status, span_status_message AS message
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND parent_span_id = {{parent}}
+ORDER BY timestamp, span_id
+LIMIT {{limit}} OFFSET {{skip}}"""
+
+[queries.trace_counts]
+source = "store"
+values = { table = "name", trace = "text", since = "number", parents = "texts" }
+sql = """
+SELECT parent_span_id AS id, count(*) AS n
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND parent_span_id IN {{parents}}
+GROUP BY 1
+LIMIT 5000"""
+
+[queries.trace_named]
+source = "store"
+values = { table = "name", trace = "text", since = "number", ids = "texts" }
+sql = """
+SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
+  duration_nano AS took, span_status_code AS status, span_status_message AS message
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id IN {{ids}}
+LIMIT 5000"""
+
+[queries.trace_failed]
+source = "store"
+every = 3
+values = { table = "name", trace = "text", since = "number", limit = "number" }
+sql = """
+SELECT span_id AS id, parent_span_id AS parent, span_name AS name, service_name AS service, CAST(timestamp AS BIGINT) AS began,
+  duration_nano AS took, span_status_code AS status, span_status_message AS message
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_status_code = 'STATUS_CODE_ERROR'
+ORDER BY timestamp, span_id
+LIMIT {{limit}}"""
+
+[queries.span]
+# Everything one span says of itself: its attributes are columns.
+source = "store"
+values = { table = "name", trace = "text", since = "number", id = "text" }
+sql = """
+SELECT * FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND span_id = {{id}}
+LIMIT 1"""
+
+[queries.logs]
+source = "store"
+every = 3
+values = { table = "name", span = "span", from = "number", to = "number", service = "text", text = "text", level = "number", limit = "number" }
+sql = """
+SELECT CAST(timestamp AS BIGINT) AS at, service_name AS service, severity_text AS level, severity_number AS grade, body,
+  trace_id AS trace, span_id AS span
+FROM {{table}}
+WHERE timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+  AND ({{service}} = '' OR service_name = {{service}})
+  AND ({{level}} = 0 OR severity_number >= {{level}})
+  AND ({{text}} = '' OR trace_id = {{text}} OR strpos(lower(body), lower({{text}})) > 0)
+ORDER BY timestamp DESC
+LIMIT {{limit}}"""
+
+[queries.failed]
+source = "store"
+every = 3
+values = { table = "name", span = "span", service = "text", limit = "number" }
+sql = """
+SELECT CAST(timestamp AS BIGINT) AS at, service_name AS service, span_name AS name, span_status_message AS message,
+  trace_id AS trace, span_id AS span
+FROM {{table}}
+WHERE timestamp > now() - {{span}} AND ({{service}} = '' OR service_name = {{service}})
+  AND span_status_code = 'STATUS_CODE_ERROR'
+ORDER BY timestamp DESC
+LIMIT {{limit}}"""
+
+[queries.trace_logs]
+source = "store"
+every = 3
+values = { table = "name", trace = "text", span = "text", since = "number", limit = "number" }
+sql = """
+SELECT CAST(timestamp AS BIGINT) AS at, service_name AS service, severity_text AS level, severity_number AS grade, body,
+  trace_id AS trace, span_id AS span
+FROM {{table}}
+WHERE trace_id = {{trace}} AND timestamp > to_timestamp_millis({{since}}) AND ({{span}} = '' OR span_id = {{span}})
+ORDER BY timestamp
+LIMIT {{limit}}"""
+
+[queries.log]
+# One line of a log, with all it says of itself. A line has no id, so it is found by its time to the nanosecond.
+source = "store"
+values = { table = "name", at = "text", service = "text" }
+sql = """
+SELECT * FROM {{table}}
+WHERE timestamp = to_timestamp_nanos(CAST({{at}} AS BIGINT)) AND service_name = {{service}}
+LIMIT 20"""

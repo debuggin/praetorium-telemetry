@@ -1,0 +1,8 @@
+{
+  "name": "praetorium-telemetry",
+  "description": "A plugin for Praetorium: live services, metrics, traces and logs from GreptimeDB",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": { "test": "node --test tests/*.test.js" }
+}
