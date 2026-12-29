@@ -4,22 +4,26 @@ This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page wi
 reporting, their metrics, their traces and their logs. It also has four cards for your boards. The data comes from a
 [GreptimeDB](https://greptime.com) that your programs send OpenTelemetry to, whatever they're written in.
 
-![The page: services with their errors, metrics, traces and logs](images/page.webp)
+![Telemetry in Praetorium](images/page.webp)
 
 ## What it shows
 
-**The page.** At the top are the services that sent something in the last hour, each with how much came in and how many
-errors were in it. Click one and everything below shows only that service. You can choose another length of time, from 15
-minutes to 7 days, and show only warnings or errors. If you type a text, you get the metrics and spans with that in their name
-and the logs that say it, or the trace with that id. To look closer at a moment, drag over it in any curve, and click the time
-at the top to get back to now. New traces and logs come in by themselves. The page starts with the metrics people usually
-look for first, such as processor and memory, and **All** shows every one the store has, in groups by name.
+**The page.** Choose a service at the left, then **Metrics**, **Traces** or **Logs**. On a phone, open **Services & view**
+to make those choices. **Go back** or **All services** brings every service back. The time buttons above the view range
+from 15 minutes to 7 days. Drag over a curve to look closer at a moment. The text filter in the menu page matches metric
+and span names, log messages and trace IDs.
 
-**On a board.** The same page can stand beside the cards of a
-[board](https://github.com/debuggin/praetorium/blob/main/docs/boards.md), for a screen you use by finger. Click **Arrange**, then
-**Pages**, and add **Telemetry**. When you're done, swipe to it. On the left, you choose between all metrics, all traces and all
-logs, and also the time, the services and the errors you want to see. When you come back later, it opens with what you looked at
-last.
+**Services.** Above the metrics, the dots show when each service sent spans and log lines. Larger dots mean more activity
+on the same scale across all rows. Red means a failed span or an error log. Click a row to open that service. In the list
+at the left a red dot means the service reported errors in the chosen time. A halo means it has reported recently.
+
+**Logs.** With **Service** selected, each service with matching lines has its own panel. The totals cover the chosen time
+and filters. Scroll a panel to read older lines, or choose **Stream** to see all services together, newest first.
+**Warnings** includes errors. **Errors** shows only errors and more severe messages. New lines arrive automatically.
+When you scroll down or point at a list, it holds your place. Press the new line count to catch up.
+
+**On a [board](https://github.com/debuggin/praetorium/blob/main/docs/boards.md).** In **Arrange**, add **Telemetry**
+under **Pages**, then swipe from your cards to the page. It has the same services, views and time buttons and needs no keyboard. The board remembers the view you chose.
 
 **A trace.** Click a trace to see its spans over time, and a span to see its attributes, its events and its logs. A trace with
 hundreds of thousands of spans opens quickly too, because only the part you look at is loaded.
@@ -99,7 +103,7 @@ of = "import.rows.planned"
 |---|---|
 | `url` | where GreptimeDB takes SQL, with the name of the database at the end |
 | `token_file` | a file with the name and the password, as in `reader:secret`, if your GreptimeDB asks for them |
-| `top` | the metrics at the top of the page, by the names your programs give them or by the names of their tables; without it, the page picks some that people usually look for first: at least four, and more in a wide window, so that the rows are full |
+| `top` | metrics to show first, by the names your programs give them or by table name. The rest appear in groups by name. |
 | `runs` | the runs on the card **Long runs**, for every new card of that kind. `done` is the metric that counts, `of` is the metric that says how much there is, or a number. You can leave out `service` and `of`. |
 | `traces`, `logs` | the names of the tables, if they aren't `opentelemetry_traces` and `opentelemetry_logs` |
 
@@ -110,7 +114,7 @@ such as the name of a service, but it can't send a query of its own, and neither
 the plugin one that can only read.
 
 Every query over your data has a limit. Over an hour or less, the page asks every few seconds while somebody is
-looking at it, and less often over longer times.
+looking at it, and less often over longer times. The logs view asks for totals by service, then reads lines together for visible panels at the same depth.
 
 A histogram reads one extra step before the chosen time to get a starting count. For a cumulative histogram the
 first sample is a baseline. If any range's count falls, the sender has started over. A delta histogram already
