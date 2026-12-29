@@ -31,7 +31,7 @@ export function live(element, praetorium) {
   const logs = logList(praetorium, it, word)
   praetorium.keep('metrics', page)
   const card = ({ box }) => h('section.card.tel-card', box)
-  const views = { metrics: page, traces: card(traces), logs: card(logs) }
+  const views = { metrics: page, traces: card(traces), logs: logs.box }
   const rest = h('div.tel-rest', bar, away, Object.values(views))
   const all = root('tel-whole', praetorium.touch)
   all.append(h('div.tel-board', side, rest))
@@ -69,6 +69,7 @@ export function live(element, praetorium) {
       reports.show()
     },
     end() {
+      logs.stop()
       near.disconnect()
       metrics.end()
       reports.end()

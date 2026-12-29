@@ -97,21 +97,21 @@
 }
 
 /* The page has one grid: the services, the metrics, and in its halves the traces and the logs. */
-.tel-page > * {
+.tel-page > *, .tel-logs {
   --columns: 1;
 }
 @container tel (min-width: 620px) {
-  .tel-page > * {
+  .tel-page > *, .tel-logs {
     --columns: 2;
   }
 }
 @container tel (min-width: 1080px) {
-  .tel-page > * {
+  .tel-page > *, .tel-logs {
     --columns: 4;
   }
 }
 @container tel (min-width: 2300px) {
-  .tel-page > * {
+  .tel-page > *, .tel-logs {
     --columns: 8;
   }
 }
@@ -938,4 +938,70 @@ button.tel-key:hover {
 }
 .tel-pills .tel-title {
   flex: none;
+}
+
+.tel-side:not([popover]) {
+  display: flex;
+  flex-direction: column;
+}
+.tel-side > * {
+  flex: none;
+}
+.tel-parts[aria-label=Services] {
+  flex: 0 1 auto;
+  overflow-y: auto;
+  min-height: 44px;
+}
+.tel-logs {
+  display: grid;
+  grid-template-columns: repeat(min(var(--panels, 1), var(--columns)), minmax(0, 1fr));
+  grid-auto-rows: minmax(min(100%, 18rem), 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  scrollbar-gutter: auto;
+}
+.tel-log > header {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.tel-log > header h2 {
+  margin-right: auto;
+}
+.tel-log > header > span {
+  flex: none;
+}
+.tel-log .tel-line {
+  grid-template-columns: 12px minmax(0, 1fr);
+}
+.tel-log .tel-line > time {
+  grid-area: 2 / 2;
+  justify-self: end;
+}
+.tel-log .tel-said {
+  display: contents;
+}
+.tel-log .tel-facts {
+  grid-area: 2 / 2;
+  padding-right: 9em;
+  overflow-wrap: anywhere;
+}
+.tel-two .tel-logs {
+  --columns: 1;
+}
+.tel-two .tel-log {
+  padding-block: 6px;
+  border-radius: 10px;
+  background: var(--well);
+}
+@container tel (max-width: 760px) {
+  .tel-board > .tel-side:not([popover]) {
+    display: grid;
+  }
+  .tel-board .tel-parts[aria-label=Services] {
+    overflow-y: hidden;
+  }
+  .tel-two .tel-logs {
+    flex-basis: 420px;
+  }
 }
