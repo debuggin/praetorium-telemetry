@@ -809,7 +809,9 @@ button.tel-key:hover {
   height: 100%;
 }
 .tel-side {
-  flex: 0 0 232px;
+  flex: 0 0 max-content;
+  min-width: 232px;
+  max-width: 36%;
   padding: 2px 12px 16px 2px;
 }
 .tel-side > h2 {
@@ -920,6 +922,9 @@ button.tel-key:hover {
   overflow-y: auto;
   min-height: 44px;
 }
+.tel-side > button {
+  margin-top: auto;
+}
 .tel-logs {
   display: grid;
   grid-template-columns: repeat(min(var(--panels, 1), var(--columns)), minmax(0, 1fr));
@@ -939,31 +944,40 @@ button.tel-key:hover {
 .tel-log > header > span {
   flex: none;
 }
-.tel-log .tel-line {
-  grid-template-columns: 12px minmax(0, 1fr);
+.tel-log {
+  container: log / inline-size;
 }
-.tel-log .tel-line > time {
-  grid-area: 2 / 2;
-  justify-self: end;
+.tel-log .tel-line {
+  grid-template-columns: 12px minmax(0, 1fr) auto auto;
+  align-items: start;
+  overflow-wrap: anywhere;
 }
 .tel-log .tel-said {
   display: contents;
 }
 .tel-log .tel-facts {
-  grid-area: 2 / 2;
-  padding-right: 9em;
-  overflow-wrap: anywhere;
+  justify-content: end;
+  text-align: right;
+  max-width: 18ch;
 }
-.tel-two .tel-logs {
-  --columns: 1;
+.tel-log .tel-line > time {
+  text-align: right;
+  min-width: 9ch;
 }
-.tel-two .tel-log {
-  padding-block: 6px;
-  border-radius: 10px;
-  background: var(--well);
+.tel-touch .tel-log .tel-line {
+  min-height: 44px;
 }
-@container tel (max-width: 760px) {
-  .tel-two .tel-logs {
-    flex-basis: 420px;
+@container log (max-width: 430px) {
+  .tel-log .tel-line {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+  }
+  .tel-log .tel-line > .tel-said > .lines {
+    grid-column: 2 / -1;
+  }
+  .tel-log .tel-facts {
+    grid-column: 2;
+    justify-content: start;
+    text-align: left;
+    max-width: none;
   }
 }

@@ -182,7 +182,7 @@ LIMIT {{limit}}"""
 [queries.traces]
 source = "store"
 every = 3
-values = { table = "name", span = "span", from = "number", to = "number", service = "text", text = "text", errors = "number", limit = "number" }
+values = { table = "name", span = "span", from = "number", to = "number", service = "text", text = "text", limit = "number" }
 sql = """
 SELECT trace_id AS id, CAST(min(timestamp) AS BIGINT) AS began, CAST(max(timestamp_end) AS BIGINT) AS ended, count(*) AS spans,
   sum(CASE WHEN span_status_code = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) AS errors,
@@ -195,7 +195,6 @@ WHERE timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp
 GROUP BY trace_id
 HAVING ({{service}} = '' OR sum(CASE WHEN service_name = {{service}} THEN 1 ELSE 0 END) > 0)
   AND ({{text}} = '' OR trace_id = {{text}} OR sum(CASE WHEN strpos(lower(span_name), lower({{text}})) > 0 THEN 1 ELSE 0 END) > 0)
-  AND ({{errors}} = 0 OR sum(CASE WHEN span_status_code = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) > 0)
 ORDER BY ended DESC, id
 LIMIT {{limit}}"""
 
