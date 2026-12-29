@@ -374,6 +374,18 @@ for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...
   }, '.tel'))
 }
 
+test('log panels offer older lines only where there are more and read them independently', () => on('show=logs&entries=200&writers=2', { viewport: { width: 1920, height: 720 } }, async (page) => {
+  const panels = page.locator('.tel-log')
+  assert.equal(await panels.count(), 2)
+  assert.equal(await panels.first().locator('.tel-line').count(), 200)
+  assert.equal(await panels.locator('.tel-older:visible').count(), 0)
+  await page.evaluate(() => window.writeLog('shop.checkout'))
+  await panels.first().getByText('Show older').click()
+  await panels.first().locator('.tel-line').nth(200).waitFor()
+  assert.equal(await panels.locator('.tel-older:visible').count(), 0)
+  assert.deepEqual(await page.evaluate(() => window.reads().map(({ lines, services }) => [lines, ...services]).sort()), [[200, 'shop.web'], [600, 'shop.checkout']])
+}, '.tel'))
+
 test('log panels scroll independently, keep their lines under the finger and show new services', () => on('show=logs', { viewport: { width: 1920, height: 720 } }, async (page) => {
   assert.equal((await logNames(page)).length, 3)
   const lists = page.locator('.tel-log .tel-list')

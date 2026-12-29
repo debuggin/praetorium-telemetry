@@ -5,7 +5,7 @@ const HOUR = 3_600_000
 const END = Date.now()
 const ALL = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
 /** Name, unit, kind, and how many of the services send it. */
-const { lines, services, writers, ...words } = Object.fromEntries(new URLSearchParams(location.search))
+const { lines, services, writers, entries, ...words } = Object.fromEntries(new URLSearchParams(location.search))
 /** With `lines` every metric has so many. */
 const SENDERS = lines && [...ALL, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
 /** With `services` only so many report. */
@@ -48,7 +48,7 @@ function values(metric, { service, span }) {
 const semantic = (one) => `greptime.semantic.metric.original_name=${one.name} greptime.semantic.metric.unit=${one.unit} greptime.semantic.metric.type=${one.kind} on_physical_table=under`
 // Each writer has an independent history. Only the first sends errors, the second warnings.
 const writersOf = Array.from({ length: Number(writers ?? 3) }, (_, n) => ALL[n] ?? `shop.worker.${n}`)
-const logs = writersOf.flatMap((service, n) => Array.from({ length: 30 }, (_, i) => ({
+const logs = writersOf.flatMap((service, n) => Array.from({ length: Number(entries ?? 30) }, (_, i) => ({
   service, at: String(BigInt(END - 1000 - i * 9000 - n) * 1_000_000n), grade: i === 0 && n < 2 ? 17 - 4 * n : 9,
   body: `item ${n}.${i}`, span: '', trace: '',
 })))
