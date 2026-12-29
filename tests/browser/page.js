@@ -49,18 +49,18 @@ const semantic = (one) => `greptime.semantic.metric.original_name=${one.name} gr
 // Each writer has an independent history. Only the first sends errors, the second warnings.
 const writersOf = Array.from({ length: Number(writers ?? 3) }, (_, n) => ALL[n] ?? `shop.worker.${n}`)
 const logs = writersOf.flatMap((service, n) => Array.from({ length: 30 }, (_, i) => ({
-  service, at: String(BigInt(END - i * 9000 - n) * 1_000_000n), grade: i === 0 && n < 2 ? 17 - 4 * n : 9,
+  service, at: String(BigInt(END - 1000 - i * 9000 - n) * 1_000_000n), grade: i === 0 && n < 2 ? 17 - 4 * n : 9,
   body: `item ${n}.${i}`, span: '', trace: '',
 })))
 logs.push({ service: 'yesterday', at: String(BigInt(END - 24 * HOUR) * 1_000_000n), grade: 9, body: 'an older entry' })
 function matching({ service, services, span, level, text, from, to }) {
   return logs.filter((one) => (!service || one.service === service) && (!services || services.includes(one.service)) &&
-    one.grade >= level && one.body.includes(text) && Number(one.at) / 1e6 > (from || END - span * 1000) && Number(one.at) / 1e6 <= (to || END))
-    .sort((a, b) => Number(b.at) - Number(a.at))
+    one.grade >= level && one.body.includes(text) && BigInt(one.at) > BigInt(from || END - span * 1000) * 1_000_000n && BigInt(one.at) <= BigInt(to || END) * 1_000_000n)
+    .sort((a, b) => Number(BigInt(b.at) - BigInt(a.at)))
 }
 const byService = (given) => Map.groupBy(matching(given), (one) => one.service)
 window.writeLog = (service) => {
-  logs.push({ service, at: String(BigInt(END) * 1_000_000n + BigInt(logs.length)), grade: 17, body: 'new entry' })
+  logs.push({ service, at: String(BigInt(END - 1) * 1_000_000n + BigInt(logs.length)), grade: 17, body: 'new entry' })
   asked.forEach((again) => again())
 }
 window.reads = () => [...asked].filter((one) => one.query === 'log_panels').map((one) => one.given)
@@ -73,7 +73,7 @@ const answers = {
   logs_by_service: () => [],
   metric: (given) => values(METRICS.find((one) => one.table === given.metric), given),
   traces: () => Array.from({ length: 30 }, (_, n) => ({ id: `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
-  log_counts: (given) => [...byService(given)].map(([service, rows]) => ({ service, n: rows.length, errors: rows.filter((one) => one.grade >= 17).length })),
+  log_counts: (given) => [...byService(given)].sort(([a], [b]) => a.localeCompare(b)).map(([service, rows]) => ({ service, n: rows.length, errors: rows.filter((one) => one.grade >= 17).length })),
   log_panels: (given) => [...byService(given).values()].flatMap((rows) => rows.slice(0, given.lines)).slice(0, given.limit),
   logs: (given) => matching(given).slice(0, given.limit),
 }

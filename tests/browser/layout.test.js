@@ -320,20 +320,20 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
     await check()
     await choose(page, 'Traces')
     assert.deepEqual(await page.evaluate(() => window.reads()), [])
-  }, '.tel-part'))
+  }, '.tel'))
 }
 
 for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...PHONE, colorScheme: 'light' }]]) {
   test(`log panels and the stream follow time, service and level on the ${is}`, () => on(`is=${is}&show=logs`, options, async (page) => {
     const services = ['shop.web', 'shop.checkout', 'shop.stock']
-    assert.deepEqual(await logNames(page), services)
+    assert.deepEqual(await logNames(page), services.toSorted())
     const first = page.locator('.tel-log').first()
-    assert.match(await first.locator('header').textContent(), /30 lines1 error$/)
-    assert.doesNotMatch(await first.locator('.tel-line').first().textContent(), /shop.web/)
+    assert.match(await page.locator('.tel-log').last().locator('header').textContent(), /30 lines1 error$/)
+    assert.doesNotMatch(await first.locator('.tel-line').first().textContent(), /shop.checkout/)
     await pill(page, '7 days').tap()
-    assert.deepEqual(await logNames(page), [...services, 'yesterday'])
+    assert.deepEqual(await logNames(page), [...services.toSorted(), 'yesterday'])
     await pill(page, 'Warnings').tap()
-    assert.deepEqual(await logNames(page), services.slice(0, 2))
+    assert.deepEqual(await logNames(page), services.slice(0, 2).sort())
     await pill(page, 'Errors').tap()
     assert.deepEqual(await logNames(page), services.slice(0, 1))
     await first.locator('.tel-line').first().waitFor()
@@ -354,9 +354,9 @@ for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...
     await choose(page, '← Go back')
     assert.deepEqual(await logNames(page), ['One stream'])
     await pill(page, 'By service').tap()
-    assert.deepEqual(await logNames(page), [...services, 'yesterday'])
+    assert.deepEqual(await logNames(page), [...services.toSorted(), 'yesterday'])
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  }, '.tel-bar'))
+  }, '.tel'))
 }
 
 test('log panels scroll independently, keep their lines under the finger and show new services', () => on('show=logs', { viewport: { width: 1920, height: 720 } }, async (page) => {
@@ -365,8 +365,8 @@ test('log panels scroll independently, keep their lines under the finger and sho
   await lists.first().evaluate((one) => (one.scrollTop = 120))
   await page.waitForFunction(() => document.querySelector('.tel-log .tel-list').scrollTop === 120)
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-  await page.evaluate(() => { window.writeLog('shop.web'); window.writeLog('shop.checkout'); window.writeLog('shop.new') })
-  assert.equal((await logNames(page)).at(-1), 'shop.new')
+  await page.evaluate(() => { window.writeLog('shop.checkout'); window.writeLog('shop.stock'); window.writeLog('shop.warehouse') })
+  assert.ok((await logNames(page)).includes('shop.warehouse'))
   assert.deepEqual(await lists.evaluateAll((all) => all.map((one) => one.scrollTop)), [120, 0, 0, 0])
   assert.match(await lists.nth(1).locator('.tel-line').first().textContent(), /new entry/)
   assert.doesNotMatch(await lists.first().locator('.tel-line').first().textContent(), /new entry/)
@@ -375,9 +375,9 @@ test('log panels scroll independently, keep their lines under the finger and sho
   await page.locator('.tel-filter').fill('item 1.')
   await page.waitForFunction(() => document.querySelectorAll('.tel-log').length === 1)
   assert.deepEqual(await logNames(page), ['shop.checkout'])
-}, '.tel-bar'))
+}, '.tel'))
 
-test('service points signal errors and the timeline uses common positions and sizes', () => on('', { viewport: { width: 1920, height: 1080 } }, async (page) => {
+test('service points signal errors and the timeline uses common positions and sizes', () => on('', { colorScheme: 'dark', viewport: { width: 1920, height: 1080 } }, async (page) => {
   const shop = part(page, 'shop.checkout')
   assert.equal(await shop.textContent(), 'shop.checkout')
   assert.equal(await shop.locator('circle').count(), 2)
@@ -405,4 +405,3 @@ test('the Services widget uses the timeline and opens a service', () => on('is=s
   await page.locator('button.tel-service').filter({ hasText: 'shop.stock' }).click()
   assert.match(page.url(), /#live\?service=shop.stock$/)
 }, '.tel-services'))
-
