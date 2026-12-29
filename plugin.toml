@@ -1,6 +1,6 @@
 # The telemetry plugin for Praetorium: services, metrics, traces and logs from a GreptimeDB that takes OpenTelemetry.
 # You set your own address and your own values in Praetorium's settings.toml, see README.md; nothing here has to change.
-interface = 1
+interface = 2
 name = "Telemetry"
 style = "plugin.css"
 
@@ -20,6 +20,7 @@ url = "http://127.0.0.1:4000/v1/sql?db=public"
 [pages.live]
 name = "Telemetry"
 icon = "M2 10h3.5l2.5-6 4 12 2.5-6H18"
+board = true
 
 [widgets.metric]
 name = "Metric"

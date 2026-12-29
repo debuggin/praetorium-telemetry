@@ -1,13 +1,15 @@
 // Stands in for Praetorium in the browser: its classes as docs/writing-plugins.md has them, and an invented shop as the store.
-import { details, pages, widgets } from '../../plugin.js'
+import { boards, details, pages, widgets } from '../../plugin.js'
 
 const HOUR = 3_600_000
 const END = Date.now()
-const SERVICES = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
+const ALL = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
 /** Name, unit, kind, and how many of the services send it. */
-const { lines, ...words } = Object.fromEntries(new URLSearchParams(location.search))
+const { lines, services, ...words } = Object.fromEntries(new URLSearchParams(location.search))
 /** With `lines` every metric has so many. */
-const SENDERS = lines && [...SERVICES, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
+const SENDERS = lines && [...ALL, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
+/** With `services` only so many report. */
+const SERVICES = ALL.slice(0, Number(services) || ALL.length)
 const METRICS = [
   ...['kernel_cores|{core}', 'kernel_utilization|1', 'total_cores|{core}', 'user_cores|{core}', 'utilization|1'].map((one) => [`process.cpu.${one}`, 'gauge', 8]),
   ...['read_bytes|By', 'read_ops|{op}', 'write_bytes|By', 'write_ops|{op}'].map((one) => [`process.io.${one}`, 'counter', 5]),
@@ -17,11 +19,13 @@ const METRICS = [
   ['nightly.rows.progress_ratio|1', 'gauge', 1], ['nightly.rows.written|{row}', 'counter', 1], ['system.cpu.utilization|1', 'gauge', 8],
 ].map(([one, kind, senders], id) => {
   const [name, unit] = one.split('|')
-  return { name, unit, kind, id: id + 1, table: name.replaceAll('.', '_'), senders: SENDERS || SERVICES.slice(8 - senders) }
+  return { name, unit, kind, id: id + 1, table: name.replaceAll('.', '_'), senders: SENDERS || (services ? SERVICES : ALL.slice(8 - senders)) }
 })
 /** Changes what the store answers: every value is so many times as large. */
 let times = 1
 const asked = new Set()
+/** Which queries go on now. */
+window.asks = () => [...asked].map((again) => again.query)
 window.grow = (by) => ((times = by), asked.forEach((again) => again()))
 
 const wave = (n, at) => 0.5 + 0.4 * Math.sin(at / 400_000 + n) + 0.05 * Math.sin(at / 60_000 + 3 * n)
@@ -56,9 +60,10 @@ const answers = {
 
 let shown
 const praetorium = {
-  words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', phone: false, pins: true, sets: true,
+  words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', phone: false, touch: words.is === 'board' || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
   live(query, given, show) {
     const again = () => queueMicrotask(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }))
+    again.query = query
     asked.add(again), again()
     return () => asked.delete(again)
   },
@@ -78,4 +83,4 @@ const praetorium = {
   title() {}, keep() {}, pin() {},
 }
 const { is = 'page' } = words
-shown = (is === 'page' ? pages.live : is === 'details' ? details.metric : widgets[is])(document.querySelector('main'), praetorium)
+shown = (is === 'page' ? pages.live : is === 'board' ? boards.live : is === 'details' ? details.metric : widgets[is])(document.querySelector('main'), praetorium)

@@ -120,6 +120,9 @@
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 12px;
 }
+.tel-page > .tel-services {
+  grid-template-columns: repeat(min(var(--columns), var(--services, 8)), minmax(0, 1fr));
+}
 
 /* Services */
 .tel-services {
@@ -172,22 +175,39 @@
   margin: 4px 0 8px !important;
   padding-inline: 4px;
 }
-.tel .tel-group {
+/* A card with the line above it, in which the name of a group stands where one begins. */
+.tel-place {
   display: flex;
-  grid-column: 1 / -1;
+  flex-direction: column;
+  min-width: 0;
+}
+.tel .tel-group {
+  display: none;
   align-items: baseline;
   gap: 8px;
-  margin: 8px 0 -4px;
+  height: 1.6em;
+  margin: 0;
   padding-inline: 4px;
+  white-space: nowrap;
 }
-.tel .tel-group:first-child {
-  margin-top: 0;
+.tel-grouped .tel-group {
+  display: flex;
+}
+/* One below the other, a card needs no line for the name beside it. */
+@container tel (max-width: 619.98px) {
+  .tel .tel-group:empty {
+    display: none;
+  }
 }
 .tel-metrics > :is(.tel-none, .tel-nothing) {
   grid-column: 1 / -1;
 }
-/* The name, the curve and the rows of its lines: all but the last have one height, so they stand level in a row of cards. */
+/* The name, the curve and the rows of its lines. In a row of cards the curves begin level and the rows end level; what the
+   rows of a card leave free is its curve's. */
 .tel-metric {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
   padding: 12px 18px;
 }
@@ -202,10 +222,10 @@
   min-height: calc(146px + var(--lines, 1) * var(--row));
 }
 .tel-metric .tel-chart {
-  flex: none;
-  height: 140px;
+  flex: 1 0 140px;
 }
 .tel-metric .tel-legend {
+  flex: none;
   grid-template-columns: minmax(0, 1fr);
 }
 .tel-metric > header > a {
@@ -625,29 +645,160 @@ button.tel-key:hover {
     flex: 1 1 60%;
   }
 }
-@media (pointer: coarse) {
-  .tel {
-    --row: 24px;
+/* Used by finger: on a phone, a tablet and beside the cards of a board. */
+.tel-touch {
+  --row: 24px;
+}
+.tel-touch :is(.tel-key, .tel-fold, .tel-what, summary) {
+  min-height: 44px;
+}
+/* On the page a card opens at the side, where its lines are large enough to be hit. */
+.tel-touch .tel-metric .tel-key {
+  min-height: 0;
+  pointer-events: none;
+}
+/* All of the card leads there. */
+.tel-touch .tel-metric {
+  position: relative;
+}
+.tel-touch .tel-metric > header > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+@container tel (min-width: 460.02px) {
+  .tel-touch .tel-track > i {
+    top: calc(50% - 4px);
   }
-  .tel :is(.tel-key, .tel-fold, .tel-what, summary) {
-    min-height: 44px;
+}
+.tel-touch .tel-span > .tel-fold {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  line-height: 29px;
+}
+.tel-touch .tel-what {
+  align-items: center;
+  margin-left: calc(min(var(--d), 14) * 12px + 40px);
+}
+.tel-touch :is(.tel-dl, .small) {
+  font-size: 14px;
+}
+
+/* The page beside the cards of a board: the choices as Praetorium's views have them at their left, and all the rest for one
+   thing. */
+.tel-whole {
+  height: 100%;
+  font-size: 16px;
+}
+.tel-board {
+  display: flex;
+  gap: 12px;
+  height: 100%;
+}
+.tel-side {
+  flex: 0 0 232px;
+  padding: 2px 12px 16px 2px;
+}
+.tel-side > h2 {
+  padding: 16px 8px 4px;
+}
+.tel-parts {
+  margin-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.tel-part {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 6px);
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  color: var(--ink-2);
+}
+.tel-part:is(:hover:enabled, [aria-pressed='true']) {
+  background: var(--raised);
+  color: var(--ink);
+}
+.tel-part[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ember);
+}
+.tel-part:disabled {
+  background: none;
+  opacity: 0.4;
+  cursor: default;
+}
+.tel-part:disabled::before {
+  display: none;
+}
+.tel-rest {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  container: tel / inline-size;
+}
+.tel-rest > :is(.tel-page, .tel-card) {
+  flex: 1;
+  min-height: 0;
+}
+.tel-rest > .tel-card {
+  padding-block: 10px;
+}
+/* Two rows beside each other, so that the eye need not cross a wide screen. */
+@container tel (min-width: 1160px) {
+  .tel-rest > .tel-card .tel-list > div:not(.tel-over):has(> .tel-line) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
   }
-  /* On the page a card opens at the side, where its lines are large enough to be hit. */
-  .tel .tel-metric .tel-key {
+}
+/* On a phone the choices stand above, each group in a line that is pushed sideways. */
+@container tel (max-width: 760px) {
+  .tel-board {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tel-side {
+    display: grid;
+    flex: none;
+    gap: 4px;
+    padding: 0;
+  }
+  .tel-side > h2 {
+    display: none;
+  }
+  .tel-parts {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    border: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tel-part {
+    flex: none;
+    width: auto;
+    margin: 0;
+    padding-inline: 14px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+  }
+  .tel-part[aria-pressed='true']::before {
+    display: none;
+  }
+  .tel-rest {
     min-height: 0;
-    pointer-events: none;
-  }
-  .tel-span > .tel-fold {
-    width: 32px;
-    height: 32px;
-    min-height: 32px;
-    line-height: 29px;
-  }
-  .tel-what {
-    align-items: center;
-    margin-left: calc(min(var(--d), 14) * 12px + 40px);
-  }
-  .tel-dl {
-    font-size: 14px;
   }
 }

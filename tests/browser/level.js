@@ -13,17 +13,33 @@ export function uneven() {
     const wide = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat)
     const begins = wide.map((_, n) => left + wide.slice(0, n).reduce((sum, one) => sum + one + 12, 0))
     const ends = begins.map((at, n) => at + wide[n])
-    for (const card of all('.tel-service, .tel-metric, .tel-card')) {
+    const services = all('.tel-page > .tel-services > *')
+    // Fewer services than columns share the whole width.
+    if (services.length && services.length < wide.length) {
+      same(services.map((card) => box(card).width), 'widths of the services')
+      same([box(services[0]).left, left], 'where the first service begins')
+      same([box(services.at(-1)).right, ends.at(-1)], 'where the last service ends')
+    }
+    for (const card of all(`${services.length < wide.length ? '' : '.tel-service, '}.tel-metric, .tel-page > .tel-two > .tel-card`)) {
       if (!begins.some((at) => near(at, box(card).left))) wrong.push(`a card begins at ${box(card).left}, between columns`)
       if (!ends.some((at) => near(at, box(card).right))) wrong.push(`a card ends at ${box(card).right}, between columns`)
     }
-    // One form: in a row of cards all parts stand level.
+    // No place is empty before the last card.
+    const places = all('.tel-place').map(box)
+    places.forEach((one, n) => {
+      if (!near(one.left, begins[n % wide.length])) wrong.push(`the card ${n} leaves a place empty before it`)
+      if (n % wide.length && !near(one.top, places[n - 1].top)) wrong.push(`the card ${n} stands in another row than the one before it`)
+    })
+    // One form: in a row of cards all parts begin level, and the last rows of all end where their cards do.
     const rows = new Map()
     for (const card of all('.tel-metric')) rows.set(Math.round(box(card).top), [...(rows.get(Math.round(box(card).top)) ?? []), card])
     for (const [top, cards] of rows) {
       same(cards.map((card) => box(card).height), `heights of the cards at ${top}`)
-      for (const part of ['header', '.tel-chart', '.tel-legend']) same(cards.flatMap((card) => all(part, card)).map((one) => box(one).top), `tops of ${part} at ${top}`)
-      same(cards.flatMap((card) => all('.tel-chart', card)).map((one) => box(one).height), `heights of the curves at ${top}`)
+      for (const part of ['header', '.tel-chart']) same(cards.flatMap((card) => all(part, card)).map((one) => box(one).top), `tops of ${part} at ${top}`)
+      for (const card of cards) for (const legend of all('.tel-legend', card)) {
+        const blank = box(card).bottom - box(legend).bottom - parseFloat(getComputedStyle(card).paddingBottom) - 1
+        if (blank > 1) wrong.push(`${card.querySelector('header').textContent} has ${Math.round(blank)} blank below its last row`)
+      }
     }
     if (page.scrollWidth > page.clientWidth) wrong.push('the page is wider than its place')
   }

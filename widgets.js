@@ -1,11 +1,14 @@
 // The cards for boards. One that has something to choose is empty at first and says so; what is chosen is kept with the board.
 import { curve, curveHead } from './lib/curve.js'
-import { fill, glyph, h, nothing, put, say, steady } from './lib/dom.js'
+import { fill, glyph, h, nothing, put, root, say, steady } from './lib/dom.js'
 import { logKey, logRow } from './lib/lines.js'
 import { runOf, valuesOf } from './lib/metrics.js'
 import { services as listed } from './lib/services.js'
 import { now, store, timeOf } from './lib/store.js'
 import { count, large, lasts, when } from './lib/words.js'
+
+/** A card is small, so its lines are as large as a finger needs them only where nothing else is there to point with. */
+const FINGER = matchMedia('(pointer: coarse)').matches
 
 /** Says over what the card shows that the store is away. What was there stays. */
 function awayOn(it, box) {
@@ -30,7 +33,7 @@ function chooser(box, metrics, says, first, chosen, more) {
 
 export function metric(element, praetorium) {
   const it = store(praetorium)
-  const box = h('div.tel.tel-widget')
+  const box = root('tel-widget', FINGER)
   element.append(box)
   const { words } = praetorium
   if (!words.metric) {
@@ -66,7 +69,7 @@ export function errors(element, praetorium) {
   const it = store(praetorium)
   const { words } = praetorium
   const time = timeOf(words, '6h')
-  const box = h('div.tel.tel-widget')
+  const box = root('tel-widget', FINGER)
   element.append(box)
   awayOn(it, box)
   const list = h('div')
@@ -96,7 +99,7 @@ export function errors(element, praetorium) {
 export function services(element, praetorium) {
   const it = store(praetorium)
   const { words } = praetorium
-  const box = h('div.tel.tel-widget')
+  const box = root('tel-widget', FINGER)
   element.append(box)
   awayOn(it, box)
   const list = h('div.tel-services')
@@ -115,7 +118,7 @@ const STEP = 60
 export function progress(element, praetorium) {
   const it = store(praetorium)
   const { words, settings } = praetorium
-  const box = h('div.tel.tel-widget')
+  const box = root('tel-widget', FINGER)
   element.append(box)
   awayOn(it, box)
   const list = h('div')

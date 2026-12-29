@@ -1,6 +1,6 @@
 // A trace at the side: its spans as a tree over time, and its logs. A small one is there at once. Of a large one only what
 // is unfolded is asked for, since a trace may have half a million spans.
-import { choice, fill, glyph, h, nothing, put, say } from './lib/dom.js'
+import { choice, fill, glyph, h, nothing, put, root, say } from './lib/dom.js'
 import { entries, facts, levelOf, logFacts, logKey, parsed, stateOf } from './lib/lines.js'
 import { msOf, now, store } from './lib/store.js'
 import { Tree } from './lib/tree.js'
@@ -47,7 +47,9 @@ export function trace(element, praetorium) {
   const logs = h('div')
   const olderLogs = h('button.pill.tight', { type: 'button', hidden: true, onclick: () => ((most += 400), askLogs()) }, 'Show more')
   let most = 100
-  element.append(h('div.tel.tel-inner', h('header.tel-top', about, tools), away, came, spans, logsHead, logs, olderLogs))
+  const box = root('tel-inner', praetorium.touch)
+  box.append(h('header.tel-top', about, tools), away, came, spans, logsHead, logs, olderLogs)
+  element.append(box)
   it.onAway((message) => ((away.hidden = !message), say(away, message)))
 
   function drawHead() {
@@ -283,7 +285,7 @@ export function log(element, praetorium) {
   const [at, ...rest] = praetorium.id.split('/')
   const service = rest.join('/')
   const it = store(praetorium)
-  const box = h('div.tel.tel-inner')
+  const box = root('tel-inner', praetorium.touch)
   element.append(box)
   praetorium.title('Log line')
   it.ask('log', { table: it.logs, at, service }).then(([row]) => put(box, row ? [

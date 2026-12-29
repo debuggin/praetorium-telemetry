@@ -1,6 +1,6 @@
 // A metric at the side: its curve in full, cut by service or label, and the ways to a board.
 import { curve } from './lib/curve.js'
-import { choice, h, nothing, put, say } from './lib/dom.js'
+import { choice, h, nothing, put, root, say } from './lib/dom.js'
 import { valueOf } from './lib/metrics.js'
 import { between, now, store, timeOf, TIMES } from './lib/store.js'
 import { count, when } from './lib/words.js'
@@ -20,7 +20,9 @@ export function metric(element, praetorium) {
   const away = h('p.tel-away', { role: 'alert', hidden: true })
   const place = h('div.tel-body.tel-high')
   const board = h('div.bar.tel-tools')
-  element.append(h('div.tel.tel-inner', h('header.tel-top', about, tools, cuts), away, place, board))
+  const box = root('tel-inner', praetorium.touch)
+  box.append(h('header.tel-top', about, tools, cuts), away, place, board)
+  element.append(box)
   it.onAway((message) => ((away.hidden = !message), say(away, message)))
   let services = []
   const line = curve(place, it, 'metric', {
