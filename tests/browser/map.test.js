@@ -21,12 +21,10 @@ const pointOf = (one, share = 0.5) => one.locator('.tel-map-way').evaluate((path
   return [x, y]
 }, share)
 // While the map moves it writes a new transform on every animation frame.
-const still = (page) => page.waitForFunction(async () => {
-  const picture = document.querySelector('.tel-map-picture > g')
-  const before = picture.getAttribute('transform')
-  await new Promise(requestAnimationFrame)
-  return picture.getAttribute('transform') === before
-})
+async function still(page) {
+  const picture = await page.locator('.tel-map-picture > g').elementHandle()
+  await picture.waitForElementState('stable')
+}
 
 for (const [name, is, options] of [['the page', 'page', WIDE], ['a board', 'board', BOARD]])
   test(`${name} draws each service once, with its calls, a circle and one that calls itself`, () => show(`&is=${is}`, options, async (page) => {
