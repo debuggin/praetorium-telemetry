@@ -6,8 +6,20 @@ import { cutAtTheSide } from './cut.js'
 import { uneven } from './level.js'
 import { on } from './open.js'
 
+/** Scrolling brings more cards into sight. Each gets its chart when the observer sees it. */
+const charts = (page) => page.waitForFunction(() => {
+  const list = document.querySelector('.tel-page')
+  if (!list) return true
+  const view = list.getBoundingClientRect()
+  return [...list.querySelectorAll('.tel-place')].every((card) => {
+    const box = card.getBoundingClientRect()
+    return box.bottom <= view.top || box.top >= view.bottom || card.querySelector('.tel-chart svg')
+  })
+})
+
 /** What is painted counts: a curve is drawn anew in the frame in which its room changes, and between the two it has the old size. */
 const level = async (page) => {
+  await charts(page)
   await page.addScriptTag({ content: `window.uneven ??= ${uneven}` })
   assert.deepEqual(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
     const { port1, port2 } = new MessageChannel()
@@ -82,6 +94,7 @@ test('a finger on a histogram card reads the cell without opening the details', 
 test('a narrow histogram keeps the ticks of its neighbours, both ends and the full step width', () => on(
   `top=duration&from=${from + 240000}&to=${to + 240000}&histogram=delta`, { viewport: { width: 2800, height: 720 } }, async (page) => {
     // Eight narrow cards beside the service list.
+    await page.locator('.tel-metric').nth(1).locator('.tel-chart svg').waitFor()
     assert.equal(await page.locator('.tel-metrics').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length), 8)
     const ticks = (n) => page.locator('.tel-metric').nth(n).locator('svg text[text-anchor=middle]').allTextContents()
     assert.equal((await ticks(1)).length, 2)
@@ -122,7 +135,6 @@ for (const [name, [options, columns]] of Object.entries(SCREENS)) {
     for (let n = 0; n < 4; n++) {
       await level(page)
       await page.locator('.tel-page').evaluate((one) => (one.scrollTop += one.clientHeight * 0.8))
-      await page.waitForTimeout(150)
     }
   }))
 }
@@ -161,8 +173,13 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
     // Further ones come by scrolling alone.
     for (let n = 0; n < 40; n++) {
       await level(page)
-      if (await page.locator('.tel-page').evaluate((one) => (one.scrollTop += one.clientHeight * 0.8, one.scrollTop + one.clientHeight >= one.scrollHeight - 1))) break
-      await page.waitForTimeout(120)
+      const list = page.locator('.tel-page')
+      await list.evaluate((one) => (one.scrollTop += one.clientHeight * 0.8))
+      await page.waitForFunction(() => {
+        const list = document.querySelector('.tel-page')
+        return list.querySelector('.tel-further').hidden || list.scrollTop + list.clientHeight < list.scrollHeight - 1
+      })
+      if (await list.evaluate((one) => one.scrollTop + one.clientHeight >= one.scrollHeight - 1)) break
     }
     await level(page)
     assert.equal(await page.locator('.tel-metric').count(), 32)
@@ -210,7 +227,7 @@ for (const width of [360, 390]) {
       assert.deepEqual(await page.evaluate(cutAtTheSide), [])
       const buttons = await page.locator('.tel-pills .choices > button').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().width)))
       assert.equal(new Set(buttons).size, 1)
-    }, '.tel-pills .choices'))
+    }, { metrics: '.tel-chart svg', traces: '.tel-line', logs: '.tel-logs .tel-nothing' }[show]))
   }
   // Praetorium's panel leaves 46 pixels less to the details.
   test(`on a phone ${width} wide nothing above a histogram is cut`, () => on(`is=details&id=duration_bucket//${from}-${to}&histogram=delta`, { ...PHONE, viewport: { width: width - 46, height: 844 } }, async (page) => {
@@ -221,13 +238,13 @@ test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide
   const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts', 'calls'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
   assert.deepEqual(await asked(), ['metric'])
   await part(page, 'Traces').tap()
-  await page.waitForTimeout(200)
+  await page.locator('a.tel-line').first().waitFor()
   assert.deepEqual(await asked(), ['traces'])
   await part(page, 'Logs').tap()
-  await page.waitForTimeout(200)
+  await page.locator('.tel-log .tel-line').first().waitFor()
   assert.deepEqual(await asked(), ['log_counts', 'log_panels'])
   await part(page, 'Map').tap()
-  await page.waitForTimeout(200)
+  await page.locator('.tel-map-node').first().waitFor()
   assert.deepEqual(await asked(), ['calls'])
 }))
 test('a board begins with what is now, whatever time was left there', () => on('is=board&show=logs&from=1000&to=2000', BOARD['a wide board'][0], async (page) => {
@@ -235,6 +252,7 @@ test('a board begins with what is now, whatever time was left there', () => on('
 }, '.tel-line'))
 test('nothing moves when the lines come, when a number grows or when one points at a curve', () => on('', { viewport: { width: 1920, height: 1080 } }, async (page) => {
   const places = () => page.evaluate(() => [...document.querySelectorAll('.tel-metric, .tel-chart, .tel-key > .cut, .tel-card')].map((one) => { const { left, top, width, height } = one.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join() }))
+  await charts(page)
   const was = await places()
   const heights = await page.locator('.tel-chart').first().evaluate((plot) => {
     const legend = plot.nextElementSibling
@@ -255,8 +273,11 @@ test('nothing moves when the lines come, when a number grows or when one points 
   assert.deepEqual(await places(), was)
   await level(page)
   await page.mouse.move(5, 5)
+  const first = page.locator('.tel-chart svg').first()
+  const previous = await first.elementHandle()
   await page.evaluate(() => window.grow(0.3))
-  await page.waitForTimeout(200)
+  await previous.waitForElementState('hidden')
+  await first.waitFor()
   assert.deepEqual(await places(), was)
 }))
 test('pointing at a name brings its line out, and a press hides it', () => on('is=details&id=process_cpu_utilization', { viewport: { width: 620, height: 1000 } }, async (page) => {
@@ -341,7 +362,7 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
     await check()
     await choose(page, 'Traces')
     assert.deepEqual(await page.evaluate(() => window.reads()), [])
-  }, '.tel'))
+  }, '.tel-log .tel-line'))
 }
 
 for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...PHONE, colorScheme: 'light' }]]) {
@@ -392,7 +413,7 @@ for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...
     await pill(page, 'Service').tap()
     assert.deepEqual(await logNames(page), [...services.toSorted(), 'yesterday'])
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  }, '.tel'))
+  }, '.tel-log .tel-line'))
 }
 
 test('Show older adds traces below the finger without counting them as new', () => on('show=traces&entries=301', PHONE, async (page) => {
@@ -417,7 +438,7 @@ test('log panels offer older lines only where there are more and read them indep
   await panels.first().locator('.tel-line').nth(200).waitFor()
   assert.equal(await panels.locator('.tel-older:visible').count(), 0)
   assert.deepEqual(await page.evaluate(() => window.reads().map(({ lines, services }) => [lines, ...services]).sort()), [[200, 'shop.web'], [600, 'shop.checkout']])
-}, '.tel'))
+}, '.tel-log .tel-line'))
 
 test('log panels scroll independently, keep their lines under the finger and show new services', () => on('show=logs', { viewport: { width: 1920, height: 720 } }, async (page) => {
   assert.equal((await logNames(page)).length, 3)
@@ -435,7 +456,7 @@ test('log panels scroll independently, keep their lines under the finger and sho
   await page.locator('.tel-filter').fill('item 1.')
   await page.waitForFunction(() => document.querySelectorAll('.tel-log').length === 1)
   assert.deepEqual(await logNames(page), ['shop.checkout'])
-}, '.tel'))
+}, '.tel-log .tel-line'))
 
 test('service points signal errors and the timeline uses common positions and sizes', () => on('', { colorScheme: 'dark', viewport: { width: 1920, height: 1080 } }, async (page) => {
   const shop = part(page, 'shop.checkout')

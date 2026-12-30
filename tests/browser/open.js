@@ -36,7 +36,6 @@ export async function on(address, options, look, there = '.tel-chart svg') {
     page.on('pageerror', (e) => wrong.push(e.message))
     await page.goto(`http://127.0.0.1:${server.address().port}/tests/browser/page.html?${address}`)
     await page.locator(there).first().waitFor()
-    await page.waitForTimeout(300)
     await look(page)
     assert.deepEqual(wrong, [])
   } finally {

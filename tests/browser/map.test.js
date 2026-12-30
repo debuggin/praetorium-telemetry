@@ -20,7 +20,13 @@ const pointOf = (one, share = 0.5) => one.locator('.tel-map-way').evaluate((path
   const { x, y } = path.getPointAtLength(path.getTotalLength() * share).matrixTransform(path.getScreenCTM())
   return [x, y]
 }, share)
-const still = (page) => page.waitForTimeout(400)
+// While the map moves it writes a new transform on every animation frame.
+const still = (page) => page.waitForFunction(async () => {
+  const picture = document.querySelector('.tel-map-picture > g')
+  const before = picture.getAttribute('transform')
+  await new Promise(requestAnimationFrame)
+  return picture.getAttribute('transform') === before
+})
 
 for (const [name, is, options] of [['the page', 'page', WIDE], ['a board', 'board', BOARD]])
   test(`${name} draws each service once, with its calls, a circle and one that calls itself`, () => show(`&is=${is}`, options, async (page) => {
@@ -74,10 +80,12 @@ for (const [name, options] of Object.entries({ 'a wide screen': WIDE, 'a phone':
   test(`on ${name} nothing moves when only numbers change, and who is new finds a place`, () => show('', options, async (page) => {
     const [was, looked] = [await places(page), await eye(page)]
     await page.evaluate(() => window.calls('shop.checkout', 'shop.stock', 90_000, 4))
+    await line(page, 'shop.checkout', 'shop.stock').and(page.locator('[data-failed]')).waitFor()
     await still(page)
     assert.match(await line(page, 'shop.checkout', 'shop.stock').getAttribute('aria-label'), /90,000 calls, 4 failed/)
     assert.deepEqual(await places(page), was)
     await page.evaluate(() => (window.calls('shop.mail', 'shop.stock', 5), window.calls('shop.checkout', 'shop.vouchers', 5)))
+    await node(page, 'shop.vouchers').waitFor()
     await still(page)
     const now = await places(page)
     assert.ok(now['shop.vouchers'])
@@ -93,7 +101,7 @@ for (const [name, is, options] of [['the page', 'page', WIDE], ['a board', 'boar
     assert.deepEqual(await places(page), was)
     await page.getByRole('button', { name: 'Show traces with failed calls' }).click()
     await page.locator('.tel-calls').waitFor()
-    await page.waitForTimeout(200)
+    await page.locator('a.tel-line:visible').first().waitFor()
     assert.equal(await page.locator('.tel-calls').textContent(), 'Failed calls shop.checkout → shop.payments ×')
     assert.deepEqual(await page.locator('a.tel-line:visible .lines').allTextContents(), ['POST /checkout'])
     // The way back leads to the map as it was, and without the calls there are all traces.
@@ -136,11 +144,13 @@ test('it is moved and zoomed by mouse and keys, and Show all brings all back', (
   assert.equal(await page.evaluate(() => window.words().service), undefined)
   assert.match(await said(page), /^8 services/)
   await page.evaluate(() => window.calls('shop.stock', 'shop.far', 5))
+  await node(page, 'shop.far').waitFor()
   await still(page)
   assert.equal(await eye(page), moved)
   const at = await node(page, 'shop.stock').boundingBox()
   await page.mouse.move(at.x, at.y)
   await page.mouse.wheel(0, -300)
+  await page.waitForFunction((moved) => document.querySelector('.tel-map-picture > g').getAttribute('transform') !== moved, moved)
   const near = await node(page, 'shop.stock').boundingBox()
   assert.ok(near.width > at.width * 1.4 && Math.abs(near.x - at.x) < 2 && Math.abs(near.y - at.y) < 2)
   await page.getByRole('button', { name: 'Show all' }).click()
