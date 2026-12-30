@@ -149,6 +149,12 @@ Praetorium is too old for this plugin, it says so on the plugin's page. Then upd
    git clone https://github.com/debuggin/praetorium-telemetry.git ~/.local/share/praetorium/plugins/telemetry
    ```
 
+   On macOS:
+
+   ```sh
+   git clone https://github.com/debuggin/praetorium-telemetry.git "$HOME/Library/Application Support/praetorium/plugins/telemetry"
+   ```
+
 2. If your GreptimeDB isn't at `http://127.0.0.1:4000`, add its address to `settings.toml` in the data folder, as shown below.
 3. Restart Praetorium: `~/.praetorium/praetorium stop`, then `~/.praetorium/praetorium`. **Telemetry** is now at the end of
    the menu.
