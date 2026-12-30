@@ -61,6 +61,43 @@ for (const [name, room] of Object.entries({ 'a wide screen': ROOM, 'a phone': PH
     const called = placesOf(mapOf([...pairs, ['web', 'x']]), room, before)
     assert.ok(!called.loose.has('x'))
   })
+test('two columns without calls below a caller and its four services leave all four lines direct', () => {
+  const pairs = ['stock', 'prices', 'tax', 'shipping'].map((name) => ['checkout', name])
+  const map = mapOf(pairs, Array.from({ length: 13 }, (_, n) => `idle${n}`))
+  const places = placesOf(map, ROOM)
+  const { at, loose, size } = places
+  assert.equal(new Set([...loose].map((id) => at.get(id).x)).size, 2)
+  const ways = waysOf(map.links, places)
+  for (const { id, from, to } of map.links) {
+    const { bends, end } = ways.get(id)
+    const left = at.get(from).x + size.w
+    const right = at.get(to).x
+    assert.deepEqual(end, [right, at.get(to).y + size.h / 2])
+    for (const [x] of bends.flat()) assert.ok(x >= left && x <= right, `${from} to ${to} reaches ${x} outside ${left}..${right}`)
+    assert.equal(bends.length, 1)
+  }
+})
+test('in both directions only the boxes in the way need a gap, even where columns overlap', () => {
+  const { links } = mapOf([['web', 'stock'], ['stock', 'web']])
+  const at = new Map([['web', { x: 0, y: 0 }], ['stock', { x: 912, y: 60 }]])
+  const routes = () => waysOf(links, { at, size: ROOM.size })
+  const direct = routes()
+  at.set('mail', { x: 304, y: 240 })
+  at.set('search', { x: 608, y: -120 })
+  // The returns box stands above stock and starts a little to its left.
+  at.set('returns', { x: 820, y: 0 })
+  assert.deepEqual(routes(), direct)
+  at.set('pay', { x: 304, y: 0 })
+  at.set('tax', { x: 428, y: 60 })
+  for (const { bends, way: [turn] } of routes().values()) {
+    const xs = bends.flat().map(([x]) => x)
+    assert.deepEqual(xs, xs.toSorted((a, b) => turn * (a - b)))
+    for (const id of ['pay', 'tax']) {
+      const { x, y } = at.get(id)
+      assert.ok(farFrom({ bends }, [x + ROOM.size.w / 2, y + ROOM.size.h / 2]) > ROOM.size.h / 2)
+    }
+  }
+})
 test('lines run past the services between their ends, and a circle has a line for each way', () => {
   const map = mapOf([['a', 'b'], ['b', 'c'], ['c', 'd'], ['a', 'd'], ['d', 'a'], ['b', 'b']])
   const places = placesOf(map, ROOM)
