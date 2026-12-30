@@ -4,6 +4,8 @@
 [![Linux x64 tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-x64.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-x64.yml)
 [![Linux arm64 tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-arm64.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-arm64.yml)
 [![macOS Intel tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml)
+[![Release and its tests](https://github.com/debuggin/praetorium-telemetry/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/release.yml)
+[![Latest version](https://img.shields.io/github/v/release/debuggin/praetorium-telemetry)](https://github.com/debuggin/praetorium-telemetry/releases/latest)
 [![Apache 2.0 licence](https://img.shields.io/github/license/debuggin/praetorium-telemetry)](LICENSE)
 
 This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page with live telemetry: which services are
@@ -144,31 +146,35 @@ Praetorium is too old for this plugin, it says so on the plugin's page. Then upd
 The plugin itself needs no building. On a Mac with Apple silicon, [build Praetorium from
 source](https://github.com/debuggin/praetorium#start-it); we don't test the plugin there.
 
-1. Put this repository into the folder `plugins` in [Praetorium's data
-   folder](https://github.com/debuggin/praetorium/blob/main/docs/settings.md#the-data-folder), and call its folder
-   `telemetry`. In PowerShell on Windows:
+1. Download `praetorium-telemetry-<version>.zip` from the [latest release](https://github.com/debuggin/praetorium-telemetry/releases/latest).
+   The same zip works on Windows, Linux and macOS. You can check its SHA-256 hash against `SHA256SUMS` on that page.
+   Extract the `telemetry` folder into `plugins` in [Praetorium's data folder](https://github.com/debuggin/praetorium/blob/main/docs/settings.md#the-data-folder).
+   You should now have `plugins/telemetry/plugin.toml`.
+
+   You can also install from source with Git. In PowerShell on Windows, run
 
    ```powershell
    git clone https://github.com/debuggin/praetorium-telemetry.git "$env:LOCALAPPDATA\praetorium\plugins\telemetry"
    ```
 
-   On Linux:
+   On Linux, run
 
    ```sh
    git clone https://github.com/debuggin/praetorium-telemetry.git ~/.local/share/praetorium/plugins/telemetry
    ```
 
-   On macOS:
+   On macOS, run
 
    ```sh
    git clone https://github.com/debuggin/praetorium-telemetry.git "$HOME/Library/Application Support/praetorium/plugins/telemetry"
    ```
 
 2. If your GreptimeDB isn't at `http://127.0.0.1:4000`, add its address to `settings.toml` in the data folder, as shown below.
-3. Restart Praetorium: `~/.praetorium/praetorium stop`, then `~/.praetorium/praetorium`. **Telemetry** is now at the end of
+3. Restart Praetorium with `~/.praetorium/praetorium stop`, then `~/.praetorium/praetorium`. **Telemetry** is now at the end of
    the menu.
 
-To get a newer version, run `git pull` in the plugin's folder and restart Praetorium.
+To update, replace `plugins/telemetry` with the folder from the new zip. If you installed with Git, run `git pull` in
+the plugin's folder instead. Restart Praetorium after either update.
 
 If your programs don't send anything yet, GreptimeDB's documentation tells you [how to send OpenTelemetry to
 it](https://docs.greptime.com/user-guide/ingest-data/for-observability/opentelemetry/). Traces have to be sent with the header
