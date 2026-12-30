@@ -1,9 +1,11 @@
-// The page: who reports, and below it the metrics, traces and logs of the time, service and text one asks for.
+// The page: who reports, and below it the metrics, traces and logs of the time, service and text one asks for, or the map of
+// who calls whom.
 import { h, nothing, put, root, say } from './lib/dom.js'
 import { metricGrid } from './lib/grid.js'
 import { logList, traceList } from './lib/lists.js'
+import { serviceMap } from './lib/map.js'
 import { services } from './lib/services.js'
-import { filters } from './lib/side.js'
+import { callsIn, filters } from './lib/side.js'
 import { store, timeOf } from './lib/store.js'
 
 export function live(element, praetorium, board = false) {
@@ -41,8 +43,9 @@ export function live(element, praetorium, board = false) {
     time: () => timeOf(words()),
     chosen: () => word('service'),
     choose: (service) => set({ service }),
-    told: (all) => {
+    told: (all, fresh) => {
       report(all)
+      map.services(fresh ? all : null)
       if (!page.hidden) metrics.draw()
     },
   })
@@ -52,9 +55,10 @@ export function live(element, praetorium, board = false) {
   })
   const traces = traceList(praetorium, it, word)
   const logs = logList(praetorium, it, word)
+  const map = serviceMap(praetorium, it, word, { choose: (service) => set({ service }) })
   page.append(h('header.bar', title, scope), who, metrics.box, furtherDown)
-  const views = { metrics: page, traces: h('section.card.tel-card', traces.box), logs: logs.box }
-  rest.append(views.traces, views.logs)
+  const views = { metrics: page, traces: h('section.card.tel-card', traces.box), logs: logs.box, map: map.box }
+  rest.append(views.traces, views.logs, views.map)
   const near = new IntersectionObserver((all) => {
     if (!all.at(-1).isIntersecting) return
     metrics.more()
@@ -66,6 +70,7 @@ export function live(element, praetorium, board = false) {
 
   function drawBar() {
     draw()
+    text.hidden = view() === 'map' || (view() === 'traces' && !!callsIn(word))
     for (const [key, box] of Object.entries(views)) box.hidden = key !== view()
     say(title, word('service') ? 'Activity' : 'Services')
     say(scope, word('service') ? '' : 'Choose a service to see its metrics, traces and logs')
@@ -76,12 +81,12 @@ export function live(element, praetorium, board = false) {
     const time = timeOf(words())
     reports.ask()
     if (!page.hidden) metrics.ask(fresh)
-    for (const [key, list] of Object.entries({ traces, logs })) {
+    for (const [key, list] of Object.entries({ traces, logs, map })) {
       if (view() === key) list.ask(time, fresh)
       else list.stop()
     }
   }
-  const asked = () => JSON.stringify(['show', 'last', 'from', 'to', 'service', 'text', 'logs', 'level'].map(word))
+  const asked = () => JSON.stringify(['show', 'last', 'from', 'to', 'service', 'text', 'logs', 'level', 'caller', 'called', 'named', 'failed'].map(word))
   let nowhere = null
   it.onAway((message) => {
     away.hidden = !message
@@ -111,6 +116,7 @@ export function live(element, praetorium, board = false) {
     end() {
       clearTimeout(typing)
       logs.stop()
+      map.end()
       near.disconnect()
       width.disconnect()
       metrics.end()

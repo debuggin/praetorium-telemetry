@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { from, to } from '../histogram.js'
+import { cutAtTheSide } from './cut.js'
 import { uneven } from './level.js'
 import { on } from './open.js'
 
@@ -172,26 +173,6 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }))
 }
-/** Words that the edge of the window or of a row that scrolls sideways cuts. */
-const cutAtTheSide = () => {
-  const wrong = []
-  const walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT)
-  for (let node; (node = walk.nextNode()); ) {
-    if (!node.data.trim() || !node.parentElement.checkVisibility({ visibilityProperty: true })) continue
-    const range = document.createRange()
-    range.selectNodeContents(node)
-    const { left, right } = range.getBoundingClientRect()
-    // A phone makes its window wider when something doesn't fit, but not its screen.
-    let [from, to] = [0, screen.width]
-    for (let one = node.parentElement; one; one = one.parentElement) {
-      if (getComputedStyle(one).overflowX !== 'auto') continue
-      const box = one.getBoundingClientRect()
-      ;[from, to] = [Math.max(from, box.left), Math.min(to, box.right)]
-    }
-    if (left < from - 0.5 || right > to + 0.5) wrong.push(node.data)
-  }
-  return wrong
-}
 for (const width of [360, 390]) {
   const phone = { ...PHONE, viewport: { width, height: 844 } }
   test(`on a phone ${width} wide Last heard stays on one line after a service falls silent`, () => on('', phone, async (page) => {
@@ -220,7 +201,7 @@ for (const width of [360, 390]) {
   }))
 }
 test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide board'][0], async (page) => {
-  const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
+  const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts', 'calls'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
   assert.deepEqual(await asked(), ['metric'])
   await part(page, 'Traces').tap()
   await page.waitForTimeout(200)
@@ -228,6 +209,9 @@ test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide
   await part(page, 'Logs').tap()
   await page.waitForTimeout(200)
   assert.deepEqual(await asked(), ['log_counts', 'log_panels'])
+  await part(page, 'Map').tap()
+  await page.waitForTimeout(200)
+  assert.deepEqual(await asked(), ['calls'])
 }))
 test('a board begins with what is now, whatever time was left there', () => on('is=board&show=logs&from=1000&to=2000', BOARD['a wide board'][0], async (page) => {
   assert.deepEqual(await marked(page), ['All services', 'Logs', '1 hour', 'All', 'Service'])

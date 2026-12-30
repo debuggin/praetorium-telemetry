@@ -211,6 +211,107 @@ WHERE trace_id IN {{ids}} AND timestamp > to_timestamp_millis({{since}})
 GROUP BY trace_id
 LIMIT 1000"""
 
+# Who calls whom: a span whose parent is of another service, or one that a service answered to itself. The parent may have
+# begun long before. A call failed when the one that was called says so, or the span that called it.
+
+[queries.calls]
+source = "store"
+every = 5
+values = { table = "name", span = "span", from = "number", to = "number" }
+sql = """
+SELECT p.service_name AS caller, c.service_name AS called, count(*) AS n,
+  sum(CASE WHEN (c.span_status_code = 'STATUS_CODE_ERROR' OR (p.span_kind IN ('SPAN_KIND_CLIENT', 'SPAN_KIND_PRODUCER') AND p.span_status_code = 'STATUS_CODE_ERROR')) THEN 1 ELSE 0 END) AS failed,
+  approx_percentile_cont(c.duration_nano, 0.5) AS middle, approx_percentile_cont(c.duration_nano, 0.95) AS slow
+FROM {{table}} c JOIN {{table}} p ON p.trace_id = c.trace_id AND p.span_id = c.parent_span_id
+WHERE c.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND c.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+  AND p.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END - INTERVAL '2 days'
+  AND p.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+  AND (p.service_name <> c.service_name OR c.span_kind IN ('SPAN_KIND_SERVER', 'SPAN_KIND_CONSUMER'))
+GROUP BY 1, 2
+ORDER BY n DESC
+LIMIT 5000"""
+
+[queries.call_traces]
+# The traces with such calls from one service to another, the newest first.
+source = "store"
+every = 5
+values = { table = "name", span = "span", from = "number", to = "number", caller = "text", called = "text", failed = "number", limit = "number" }
+sql = """
+SELECT c.trace_id AS id, CAST(max(c.timestamp) AS BIGINT) AS at
+FROM {{table}} c JOIN {{table}} p ON p.trace_id = c.trace_id AND p.span_id = c.parent_span_id
+WHERE c.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+  AND c.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+  AND p.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END - INTERVAL '2 days'
+  AND p.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+  AND (p.service_name <> c.service_name OR c.span_kind IN ('SPAN_KIND_SERVER', 'SPAN_KIND_CONSUMER'))
+  AND p.service_name = {{caller}} AND c.service_name = {{called}}
+  AND ({{failed}} = 0 OR (c.span_status_code = 'STATUS_CODE_ERROR' OR (p.span_kind IN ('SPAN_KIND_CLIENT', 'SPAN_KIND_PRODUCER') AND p.span_status_code = 'STATUS_CODE_ERROR')))
+GROUP BY 1
+ORDER BY at DESC, id
+LIMIT {{limit}}"""
+
+[queries.calls_named]
+# The spans that call something and name it, with the service that answered, if one did. The names are columns, those of now
+# and those of before; one that the store hasn't is asked for as __unnamed.
+source = "store"
+every = 5
+values = { table = "name", span = "span", from = "number", to = "number", peer = "name", peer_before = "name", database = "name", database_before = "name", queue = "name", queue_before = "name", address = "name", address_before = "name", port = "name", port_before = "name" }
+sql = """
+SELECT caller, target, kind AS "is", called, count(*) AS n, sum(CASE WHEN status = 'STATUS_CODE_ERROR' THEN 1 ELSE 0 END) AS failed,
+  approx_percentile_cont(took, 0.5) AS middle, approx_percentile_cont(took, 0.95) AS slow
+FROM (
+  SELECT s.service_name AS caller, s.trace_id AS trace, s.timestamp AS at, s.duration_nano AS took, s.span_status_code AS status, a.answered_by AS called,
+    CASE WHEN coalesce(nullif(CAST({{database}} AS STRING), ''), nullif(CAST({{database_before}} AS STRING), '')) IS NOT NULL THEN 'database'
+      WHEN coalesce(nullif(CAST({{queue}} AS STRING), ''), nullif(CAST({{queue_before}} AS STRING), '')) IS NOT NULL THEN 'queue' ELSE '' END AS kind,
+    coalesce(nullif(CAST({{peer}} AS STRING), ''), nullif(CAST({{peer_before}} AS STRING), ''),
+      nullif(CAST({{database}} AS STRING), ''), nullif(CAST({{database_before}} AS STRING), ''),
+      nullif(CAST({{queue}} AS STRING), ''), nullif(CAST({{queue_before}} AS STRING), ''),
+      coalesce(nullif(CAST({{address}} AS STRING), ''), nullif(CAST({{address_before}} AS STRING), ''))
+        || coalesce(':' || coalesce(nullif(CAST({{port}} AS STRING), ''), nullif(CAST({{port_before}} AS STRING), '')), '')) AS target
+  FROM (SELECT *, '' AS __unnamed FROM {{table}}) s LEFT JOIN (
+    SELECT a.trace_id AS answer_trace, a.parent_span_id AS answers, a.service_name AS answered_by, a.span_kind AS answer_kind FROM {{table}} a
+    WHERE a.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+      AND a.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END) a
+    ON a.answer_trace = s.trace_id AND a.answers = s.span_id AND (a.answered_by <> s.service_name OR a.answer_kind IN ('SPAN_KIND_SERVER', 'SPAN_KIND_CONSUMER'))
+  WHERE s.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+      AND s.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+    AND s.span_kind IN ('SPAN_KIND_CLIENT', 'SPAN_KIND_PRODUCER')) calls
+WHERE target IS NOT NULL
+GROUP BY 1, 2, 3, 4
+ORDER BY n DESC
+LIMIT 5000"""
+
+[queries.named_traces]
+# The traces with the calls of one service that nobody answered, by the names of what was called.
+source = "store"
+every = 5
+values = { table = "name", span = "span", from = "number", to = "number", caller = "text", names = "texts", failed = "number", limit = "number", peer = "name", peer_before = "name", database = "name", database_before = "name", queue = "name", queue_before = "name", address = "name", address_before = "name", port = "name", port_before = "name" }
+sql = """
+SELECT trace AS id, CAST(max(at) AS BIGINT) AS at
+FROM (
+  SELECT s.service_name AS caller, s.trace_id AS trace, s.timestamp AS at, s.duration_nano AS took, s.span_status_code AS status, a.answered_by AS called,
+    CASE WHEN coalesce(nullif(CAST({{database}} AS STRING), ''), nullif(CAST({{database_before}} AS STRING), '')) IS NOT NULL THEN 'database'
+      WHEN coalesce(nullif(CAST({{queue}} AS STRING), ''), nullif(CAST({{queue_before}} AS STRING), '')) IS NOT NULL THEN 'queue' ELSE '' END AS kind,
+    coalesce(nullif(CAST({{peer}} AS STRING), ''), nullif(CAST({{peer_before}} AS STRING), ''),
+      nullif(CAST({{database}} AS STRING), ''), nullif(CAST({{database_before}} AS STRING), ''),
+      nullif(CAST({{queue}} AS STRING), ''), nullif(CAST({{queue_before}} AS STRING), ''),
+      coalesce(nullif(CAST({{address}} AS STRING), ''), nullif(CAST({{address_before}} AS STRING), ''))
+        || coalesce(':' || coalesce(nullif(CAST({{port}} AS STRING), ''), nullif(CAST({{port_before}} AS STRING), '')), '')) AS target
+  FROM (SELECT *, '' AS __unnamed FROM {{table}}) s LEFT JOIN (
+    SELECT a.trace_id AS answer_trace, a.parent_span_id AS answers, a.service_name AS answered_by, a.span_kind AS answer_kind FROM {{table}} a
+    WHERE a.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+      AND a.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END) a
+    ON a.answer_trace = s.trace_id AND a.answers = s.span_id AND (a.answered_by <> s.service_name OR a.answer_kind IN ('SPAN_KIND_SERVER', 'SPAN_KIND_CONSUMER'))
+  WHERE s.timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
+      AND s.timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
+    AND s.span_kind IN ('SPAN_KIND_CLIENT', 'SPAN_KIND_PRODUCER')) calls
+WHERE target IS NOT NULL AND called IS NULL AND caller = {{caller}} AND target IN {{names}}
+  AND ({{failed}} = 0 OR status = 'STATUS_CODE_ERROR')
+GROUP BY 1
+ORDER BY at DESC, id
+LIMIT {{limit}}"""
+
 # A trace may have half a million spans, so only a small one is asked for whole. Of a large one come the levels that are
 # unfolded, each span with how many lie under it (`n`). `since` is in milliseconds since 1970, a little before it began.
 
@@ -351,6 +452,7 @@ LIMIT 1000"""
 [queries.trace_columns]
 # Each attribute of a span is a column.
 source = "store"
+every = 30
 values = { table = "text" }
 sql = """
 SELECT column_name AS name

@@ -1653,3 +1653,210 @@ button.tel-went:hover,
     max-width: none;
   }
 }
+
+/* The map of the services. The line above it has one height, so that the picture stays where it is whatever it says. */
+.tel-rest > .tel-map {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.tel-map > header {
+  flex: none;
+  gap: 8px 20px;
+  height: 52px;
+  margin: 0;
+  padding: 0 14px 0 18px;
+}
+.tel-touch .tel-map > header {
+  height: 64px;
+}
+.tel-map-about,
+.tel-map-facts,
+.tel-map-leads,
+.tel-map-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px 18px;
+  white-space: nowrap;
+}
+.tel-map-about {
+  flex: 1;
+  min-width: 0;
+}
+.tel-map-tools,
+.tel-map-leads {
+  flex: none;
+  gap: 6px;
+}
+.tel-map .pill {
+  justify-content: center;
+}
+.tel-touch .tel-map .pill {
+  min-width: 44px;
+  height: 44px;
+}
+.tel-map-pair {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 500;
+}
+.tel-map-pair > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tel-map-place {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.tel-map-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.tel-map-picture:active {
+  cursor: grabbing;
+}
+.tel-map-over:not(:active) {
+  cursor: pointer;
+}
+.tel-map-none {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+}
+.tel-map text {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.tel-touch .tel-map text {
+  font-size: 16px;
+}
+.tel .tel-map-head-of {
+  fill: var(--ink-3);
+  font-weight: 400;
+}
+/* A service has the colour it has in a trace; what sends nothing itself has none. */
+.tel-map-node > rect {
+  --edge: var(--ink-3);
+  fill: var(--card);
+  stroke: color-mix(in oklab, var(--edge) 62%, var(--card));
+  stroke-width: 1.5;
+}
+.tel-map-node:not([data-is=service]) > rect {
+  stroke-dasharray: 4 4;
+}
+.tel-map-node:not([data-is=service]) > text {
+  fill: var(--ink-2);
+}
+.tel-map-node:is(.tel-map-lit, [aria-current], :focus-visible) > rect {
+  fill: var(--raised);
+}
+.tel-map-node[data-errors] circle {
+  fill: var(--red);
+}
+.tel-map-node:focus-visible,
+.tel-map-line:focus-visible {
+  outline: none;
+}
+.tel-map-node:focus-visible > rect {
+  stroke-width: 3;
+}
+.tel-map-new {
+  animation: tel-map-new 0.4s;
+}
+@keyframes tel-map-new {
+  from {
+    opacity: 0;
+  }
+}
+.tel-map-line {
+  --colour: var(--line-strong);
+  opacity: var(--faint, 1);
+}
+.tel-map-line[data-failed] {
+  --colour: color-mix(in oklab, var(--red) var(--red-part), var(--line-strong));
+}
+.tel-map-line:is(.tel-map-lit, [aria-pressed=true], :focus-visible) {
+  opacity: 1;
+}
+.tel-map-line.tel-map-lit:not([data-failed]),
+.tel-map-line[aria-pressed=true]:not([data-failed]) {
+  --colour: var(--ink-3);
+}
+.tel-map-line > path {
+  fill: none;
+}
+.tel-map-way {
+  stroke: var(--colour);
+}
+.tel-map-line > .tel-map-tip {
+  fill: var(--colour);
+}
+.tel-map-halo {
+  stroke: none;
+  stroke-linecap: round;
+}
+.tel-map-line:is([aria-pressed=true], :focus-visible) > .tel-map-halo {
+  stroke: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.tel-calls {
+  display: flex;
+  min-width: 0;
+  max-width: 460px;
+  gap: 6px;
+}
+@container tel (max-width: 1100px) {
+  .tel-rest > .tel-map > header {
+    align-items: start;
+    height: 92px;
+    padding-top: 10px;
+  }
+  .tel-touch .tel-rest > .tel-map > header {
+    height: 112px;
+  }
+  .tel-map-about {
+    flex-wrap: wrap;
+  }
+  .tel-map-pair {
+    flex: 1 1 100%;
+  }
+}
+@container tel (max-width: 760px) {
+  .tel-rest > .tel-map > header,
+  .tel-touch .tel-rest > .tel-map > header {
+    height: 64px;
+  }
+  /* Two fingers do that. */
+  .tel-map-zoom {
+    display: none;
+  }
+  .tel-map-tools {
+    margin-left: auto;
+  }
+  /* On a narrow screen what a line tells comes up from below. */
+  .tel-map-about:has(> .tel-map-pair) {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    gap: 6px 16px;
+    padding: 14px 18px;
+    border-top: 1px solid var(--line-strong);
+    background: var(--card);
+  }
+  .tel-map-facts {
+    flex-wrap: wrap;
+  }
+  .tel-map-pair {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

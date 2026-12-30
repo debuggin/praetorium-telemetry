@@ -1,4 +1,5 @@
 // Stands in for Praetorium in the browser: its classes as docs/writing-plugins.md has them, and an invented shop as the store.
+import { answers as called, CALLS } from './calls.js'
 import { answers as traced, TRACES } from './traces.js'
 import { boards, details, pages, widgets } from '../../plugin.js'
 
@@ -6,7 +7,7 @@ const HOUR = 3_600_000
 const END = Date.now()
 const ALL = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
 /** Name, unit, kind, and how many of the services send it. */
-const { lines, services, writers, entries, ...words } = Object.fromEntries(new URLSearchParams(location.search))
+const { lines, services, writers, entries, named, ...words } = Object.fromEntries(new URLSearchParams(location.search))
 /** With `lines` every metric has so many. */
 const SENDERS = lines && [...ALL, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
 /** With `services` only so many report. */
@@ -71,14 +72,22 @@ window.writeLog = (service) => {
   logs.push({ service, at: String(BigInt(END - 1) * 1_000_000n + BigInt(logs.length)), grade: 17, body: 'new entry' })
   asked.forEach((again) => again())
 }
+/** Calls come in: more of those there were, or the first from one service to another. */
+window.calls = (caller, called, n, failed = 0) => {
+  const is = CALLS.find((one) => one.caller === caller && one.called === called)
+  is ? Object.assign(is, { n, failed }) : CALLS.push({ ...CALLS[0], caller, called, n, failed })
+  asked.forEach((again) => again())
+}
 window.reads = () => [...asked].filter((one) => one.query === 'log_panels').map((one) => one.given)
 const answers = {
   ...traced,
+  ...called,
   clock: () => [{ now: END }],
   tables: () => [...METRICS.map((one) => ({ table_name: one.table, table_id: one.id, create_options: semantic(one) })), { table_name: 'opentelemetry_traces' }, { table_name: 'opentelemetry_logs' }, { table_name: 'under', table_id: 0, create_options: 'physical_metric_table=true' }],
   labels: () => [...METRICS, { table: 'under' }].flatMap(({ table }) => ['service_name', 'greptime_value'].map((column_name) => ({ table_name: table, column_name }))),
   metrics_by_service: () => METRICS.flatMap((one) => one.senders.map((service) => ({ service, id: one.id, last: END }))),
-  spans_by_service: () => SERVICES.map((service, n) => ({ service, at: END - 90_000, n: n ? 9 : 3000, errors: n % 3, last: END - n * 60_000 })),
+  // One sent nothing for a day.
+  spans_by_service: ({ span }) => [...SERVICES, ...(span > 86_400 ? ['shop.archive'] : [])].map((service, n) => ({ service, at: END - 90_000, n: n ? 9 : 3000, errors: n % 3, last: END - n * 60_000 })),
   logs_by_service: () => [],
   metric: (given) => values(METRICS.find((one) => one.table === given.metric), given),
   traces: ({ limit }) => Array.from({ length: Math.min(limit, Number(entries ?? 30)) }, (_, n) => ({ id: ['checkout', 'import', 'one'][n] ?? `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
@@ -87,6 +96,8 @@ const answers = {
   logs: (given) => matching(given).slice(0, given.limit),
 }
 
+// With `named` the spans name what they call.
+if (named) answers.trace_columns = () => ['db.system.name', 'server.address', 'server.port'].map((name) => ({ name: `span_attributes.${name}` }))
 if (window.histogram) {
   const table = 'duration_bucket'
   const senders = ['shop.web', 'shop.stock']
@@ -101,7 +112,7 @@ let shown
 const praetorium = {
   words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', touch: words.is === 'board' || !!words.touch || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
   live(query, given, show) {
-    const again = () => queueMicrotask(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }))
+    const again = () => (window.slow === query ? setTimeout : queueMicrotask)(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }), 150)
     again.query = query
     again.given = given
     asked.add(again), again()
