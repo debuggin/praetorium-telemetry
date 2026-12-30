@@ -1542,10 +1542,18 @@ button.tel-went:hover,
   font-size: 16px;
 }
 .tel-side {
-  flex: 0 0 max-content;
-  min-width: 232px;
+  flex: none;
+  width: var(--side-width, 232px);
   max-width: 36%;
   padding: 2px 12px 16px 2px;
+}
+.tel-side:not([popover]) .tel-part {
+  min-height: var(--side-row, 44px);
+}
+.tel-side:not([popover]) .tel-part > .lines {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .tel-side > h2 {
   padding: 16px 8px 4px;

@@ -16,6 +16,22 @@ const level = async (page) => {
   }))), [])
 }
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+for (const hasTouch of [false, true]) {
+  test(`docked services use the host's width and row height with ${hasTouch ? 'touch' : 'a mouse'}`, () =>
+    on('services=3', { viewport: { width: 2560, height: 720 }, hasTouch }, async (page) => {
+      const side = page.locator('.tel-side')
+      const rows = side.getByRole('group', { name: 'Services' }).getByRole('button')
+      const height = hasTouch ? 38 : 30
+      await page.addStyleTag({ content: ':root { --side-width: 300px }' })
+      const label = rows.nth(1).locator('.lines')
+      await label.evaluate((name) => { name.textContent = 'An unusually long name for the shop next to the northern harbour' })
+      assert.equal(await rows.first().evaluate((row) => row.offsetHeight), height)
+      assert.equal(await side.evaluate((list) => list.offsetWidth), 300)
+      assert.equal(await rows.nth(1).evaluate((row) => row.offsetHeight), height)
+      assert.ok(await label.evaluate((name) => name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis'))
+    }, '.tel-side .tel-part'))
+}
+
 for (const histogram of ['delta', 'cumulative']) {
   const detail = `is=details&id=duration_bucket//${from}-${to}&histogram=${histogram}`
   test(`the ${histogram} histogram shows each cell, the open end and the selected time's bars`, () => on(detail, { viewport: { width: 620, height: 800 }, timezoneId: 'UTC' }, async (page) => {
@@ -153,7 +169,8 @@ for (const [name, [options, columns]] of Object.entries(BOARD)) {
   }))
   test(`on ${name} each option is a finger large, shows its kind alone, and the other choices stay`, () => on('is=board', options, async (page) => {
     if (await page.locator('.tel-open').isVisible()) await page.locator('.tel-open').tap()
-    for (const h of await page.locator('.tel-part:visible, .tel-bar .pill:visible, .tel-metric').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height))) assert.ok(h >= 44, String(h))
+    for (const h of await page.locator('.tel-side:not([popover]) .tel-part:visible').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height))) assert.equal(h, 38)
+    for (const h of await page.locator('.tel-side[popover] .tel-part:visible, .tel-bar .pill:visible, .tel-metric').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height))) assert.ok(h >= 44, String(h))
     await part(page, 'shop.stock').tap()
     await pill(page, '6 hours').tap()
     assert.deepEqual(await marked(page), ['shop.stock', 'Metrics', '6 hours'])

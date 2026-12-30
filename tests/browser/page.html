@@ -6,6 +6,8 @@
 <style>
   :root {
     color-scheme: dark;
+    --side-width: calc(14em + 90px);
+    --side-row: 30px;
     --ground: #0b0b0c; --card: #151517; --raised: #1e1e21; --well: #101012; --line: #29292d; --line-strong: #46464c;
     --ink: #f1efec; --ink-2: #b4b2af; --ink-3: #8d8b89; --ember: #ff7a2f; --warm: #b5673e; --ash: #6d6c6b; --steel: #93abc6; --red: #f2554d;
     --tone-1: #ffdcc7; --tone-2: #ffb083; --tone-3: #ff7a2f; --tone-4: #de6826; --tone-5: #bc5520; --tone-6: #9e4619;
@@ -18,6 +20,7 @@
       --tone-1: #561d02; --tone-2: #8f3204; --tone-3: #cf4a08; --tone-4: #d8632a; --tone-5: #df8550; --tone-6: #e79a6c;
     }
   }
+  .tel-touch { --side-row: 38px }
   * { box-sizing: border-box }
   html, body { height: 100%; margin: 0 }
   body { background: var(--ground); color: var(--ink); font: 400 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums }
