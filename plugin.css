@@ -1252,6 +1252,7 @@ button.tel-went:hover,
 }
 .tel-top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .tel-trace-set:empty {
@@ -1408,7 +1409,20 @@ button.tel-went:hover,
     flex-wrap: wrap;
   }
   .tel-bar > .tel-pills {
-    flex: 1;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+  /* The name of the service leaves its whole line to the buttons. */
+  .tel-pills > .tel-title {
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+  /* All five times stand beside each other, and the other buttons are as wide as they. */
+  :is(.tel-pills, .tel-tools) .choices > button {
+    width: calc((100cqi - 16px) / 5);
+    max-width: calc(var(--widest, 54px) + 24px);
+    padding-inline: 0;
   }
 }
 /* A card may be as narrow as three beside each other on a phone. */
