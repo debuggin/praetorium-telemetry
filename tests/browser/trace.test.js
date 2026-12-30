@@ -17,6 +17,13 @@ const names = (page) => page.locator('.tel-row').evaluateAll((all) => all.map((o
 }))
 const chosen = (page) => page.locator('.tel-chosen .tel-span-name > .cut').textContent()
 const said = (page) => page.locator('.tel-about h2').textContent()
+// The waterfall replaces rows and ticks as marks arrive. Look up and measure everything in the same browser turn.
+const boxes = (page, ...selectors) => page.evaluate((selectors) => selectors.map((target) => {
+  const [selector, text] = Array.isArray(target) ? target : [target]
+  const matches = [...document.querySelectorAll(selector)].filter((one) => text === undefined || one.textContent === text)
+  if (matches.length !== 1) throw new Error(`Expected one ${selector}, found ${matches.length}`)
+  return matches[0].getBoundingClientRect().toJSON()
+}), selectors)
 /** The times at the head of the bars, in seconds. */
 const times = async (page) => (await page.locator('.tel-ticks > span:not(.tel-longest)').allTextContents()).map((one) => parseFloat(one.replace(',', '')) / (one.endsWith(' ms') ? 1000 : 1))
 /** Scrolling moves the old rows before the waterfall draws the ones at the new position. */
@@ -115,11 +122,12 @@ test('a trace without a failure begins with its root, and one span fills the pag
   assert.ok(about.left >= stream.right && about.right > 1900)
 }, '.tel-about .tel-fact'))
 test('a bar stands where its span ran', () => on(of('checkout', '&at=root'), DESK, async (page) => {
-  const [bar, whole] = await Promise.all(['ask the stock', 'POST /checkout'].map((name) => row(page, name).locator('.tel-span-bar').evaluate((one) => one.getBoundingClientRect().toJSON())))
+  await row(page, 'ask the stock').waitFor()
+  const [bar, whole, tick] = await boxes(page,
+    '.tel-row[data-key="stock"] .tel-span-bar', '.tel-row[data-key="root"] .tel-span-bar', ['.tel-ticks > span', '0.5 s'])
   assert.ok(Math.abs((bar.left - whole.left) / whole.width - 0.1) < 0.002)
   assert.ok(Math.abs(bar.width / whole.width - 0.5) < 0.002)
-  const tick = await page.locator('.tel-ticks > span', { hasText: '0.5 s' }).evaluate((one) => one.getBoundingClientRect().left)
-  assert.ok(Math.abs((tick - whole.left) / whole.width - 0.5) < 0.002)
+  assert.ok(Math.abs((tick.left - whole.left) / whole.width - 0.5) < 0.002)
 }, ROW))
 test('equal spans are one row that unfolds, two of them are two', () => on(of('checkout', '&at=stock'), DESK, async (page) => {
   const stock = row(page, 'ask the stock')
@@ -152,8 +160,7 @@ test('a bar is solid where its span worked itself, faint where it waited, and ma
   assert.match(await row(page, 'take the money').locator('.tel-span-bar').getAttribute('data-tip'), /^From 0\.610 s to 0\.910 s, 7% its own work$/)
   const signs = await row(page, 'ask the bank').locator('.tel-sign').evaluateAll((all) => all.map((one) => [one.className, one.dataset.tip]))
   assert.deepEqual(signs, [['tel-sign tel-sign-line', 'log line, 0.630 s'], ['tel-sign tel-sign-event', 'asked again, 0.710 s'], ['tel-sign tel-sign-line tel-sign-bad', 'log line, 0.899 s']])
-  const sign = await row(page, 'ask the bank').locator('.tel-sign-event').evaluate((one) => one.getBoundingClientRect().toJSON())
-  const bar = await row(page, 'ask the bank').locator('.tel-span-bar').evaluate((one) => one.getBoundingClientRect().toJSON())
+  const [sign, bar] = await boxes(page, '.tel-row[data-key="bank"] .tel-sign-event', '.tel-row[data-key="bank"] .tel-span-bar')
   assert.ok(Math.abs((sign.left + sign.width / 2 - bar.left) / bar.width - 90 / 280) < 0.01)
 }, ROW))
 test('64 services have different bars in both looks, each matching its point or ring', () => on(of('checkout', '&at=root'), { viewport: { width: 1920, height: 4100 } }, async (page) => {
@@ -258,7 +265,7 @@ test('drawing over the scale of time shows a part of it, one press all of it aga
   assert.equal(await button(page, 'All of the time ×').count(), 0)
 }, ROW))
 test('the mouse chooses a part of the time on the waterfall as well, and its wheel makes it larger', () => on(of('checkout', '&at=root'), DESK, async (page) => {
-  const { x, y, width } = await row(page, 'POST /checkout').locator('.tel-span-time').boundingBox()
+  const [{ x, y, width }] = await boxes(page, '.tel-row[data-key="root"] .tel-span-time')
   await page.mouse.move(x + width * 0.2, y + 10)
   await page.mouse.down()
   await page.mouse.move(x + width * 0.4, y + 60, { steps: 5 })
@@ -385,7 +392,7 @@ test('a line of the logs leads to its span and moment, and a span to its lines',
   assert.equal(await chosen(page), 'ask the bank')
   assert.equal(await page.locator('.tel-trace-log[aria-current] .lines').textContent(), 'The bank did not answer, so nothing was taken')
   assert.match(await page.locator('.tel-about [data-line] .tel-box').innerText(), /customer\.kind\s+guest/)
-  const [line, bar] = await page.locator('.tel-chosen').evaluate((one) => ['.tel-moment', '.tel-span-bar'].map((what) => one.querySelector(what).getBoundingClientRect().toJSON()))
+  const [line, bar] = await boxes(page, '.tel-chosen .tel-moment', '.tel-chosen .tel-span-bar')
   assert.ok(Math.abs((line.left - bar.left) / bar.width - 279 / 280) < 0.03)
   assert.equal(await page.locator('.tel-moment').count(), 1)
   await scrollRows(page, 0)
