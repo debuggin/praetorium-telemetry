@@ -1,18 +1,71 @@
-/* Only what Praetorium's own look has not. Every colour is one of its own, so dark and light come by themselves. */
-/* A colour for each service (lib/colours.js says which): ten hues, all equally light and equally strong, as far from each
-   other as from the red of failures, and none of them the ember. */
+/* Each service has a pair of colours for light and dark. See lib/colours.js for the name and tests/colours.test.js
+   for the distances between them and from the ember and red. */
 .tel {
   container: tel / inline-size;
-  --tel-service-0: light-dark(oklch(0.56 0.095 75), oklch(0.77 0.11 75));
-  --tel-service-1: light-dark(oklch(0.56 0.095 106), oklch(0.77 0.11 106));
-  --tel-service-2: light-dark(oklch(0.56 0.095 137), oklch(0.77 0.11 137));
-  --tel-service-3: light-dark(oklch(0.56 0.095 168), oklch(0.77 0.11 168));
-  --tel-service-4: light-dark(oklch(0.56 0.095 199), oklch(0.77 0.11 199));
-  --tel-service-5: light-dark(oklch(0.56 0.095 230), oklch(0.77 0.11 230));
-  --tel-service-6: light-dark(oklch(0.56 0.095 261), oklch(0.77 0.11 261));
-  --tel-service-7: light-dark(oklch(0.56 0.095 292), oklch(0.77 0.11 292));
-  --tel-service-8: light-dark(oklch(0.56 0.095 323), oklch(0.77 0.11 323));
-  --tel-service-9: light-dark(oklch(0.56 0.095 354), oklch(0.77 0.11 354));
+  --tel-service-0: light-dark(oklch(0.6549 0.1409 71.0), oklch(0.8717 0.1650 89.9));
+  --tel-service-1: light-dark(oklch(0.2111 0.0998 267.9), oklch(0.5113 0.1000 302.8));
+  --tel-service-2: light-dark(oklch(0.4785 0.0999 165.5), oklch(0.7135 0.0999 186.7));
+  --tel-service-3: light-dark(oklch(0.3810 0.1340 34.8), oklch(0.6460 0.1344 72.1));
+  --tel-service-4: light-dark(oklch(0.6550 0.1000 268.7), oklch(0.8509 0.0927 305.5));
+  --tel-service-5: light-dark(oklch(0.2634 0.0888 142.4), oklch(0.4900 0.1174 156.5));
+  --tel-service-6: light-dark(oklch(0.6368 0.1400 155.9), oklch(0.9379 0.0929 166.3));
+  --tel-service-7: light-dark(oklch(0.5345 0.1110 349.2), oklch(0.7364 0.1115 8.5));
+  --tel-service-8: light-dark(oklch(0.3662 0.0711 228.0), oklch(0.5860 0.0999 236.0));
+  --tel-service-9: light-dark(oklch(0.2111 0.0814 30.7), oklch(0.5073 0.1096 70.2));
+  --tel-service-10: light-dark(oklch(0.6494 0.0291 162.8), oklch(0.8311 0.0439 166.4));
+  --tel-service-11: light-dark(oklch(0.3054 0.0424 348.0), oklch(0.5066 0.0449 26.8));
+  --tel-service-12: light-dark(oklch(0.6550 0.1140 359.9), oklch(0.8731 0.0845 60.6));
+  --tel-service-13: light-dark(oklch(0.6457 0.1484 116.7), oklch(0.9269 0.1646 134.6));
+  --tel-service-14: light-dark(oklch(0.4570 0.0308 98.9), oklch(0.6755 0.0605 107.2));
+  --tel-service-15: light-dark(oklch(0.2781 0.0565 85.8), oklch(0.5031 0.1131 114.4));
+  --tel-service-16: light-dark(oklch(0.4823 0.1609 141.7), oklch(0.7181 0.1476 150.7));
+  --tel-service-17: light-dark(oklch(0.3850 0.1000 275.0), oklch(0.6314 0.0998 276.8));
+  --tel-service-18: light-dark(oklch(0.4011 0.0822 95.1), oklch(0.6498 0.1393 107.2));
+  --tel-service-19: light-dark(oklch(0.5538 0.0999 268.3), oklch(0.7613 0.1000 276.0));
+  --tel-service-20: light-dark(oklch(0.2535 0.1082 339.6), oklch(0.5889 0.1063 16.6));
+  --tel-service-21: light-dark(oklch(0.5704 0.0636 195.5), oklch(0.7840 0.0999 214.5));
+  --tel-service-22: light-dark(oklch(0.3903 0.1041 324.7), oklch(0.6533 0.1101 346.0));
+  --tel-service-23: light-dark(oklch(0.5881 0.0456 78.7), oklch(0.8130 0.0872 99.2));
+  --tel-service-24: light-dark(oklch(0.3042 0.0997 299.0), oklch(0.5858 0.0641 325.7));
+  --tel-service-25: light-dark(oklch(0.4558 0.1117 55.6), oklch(0.7217 0.1282 87.3));
+  --tel-service-26: light-dark(oklch(0.4590 0.0999 256.8), oklch(0.6942 0.1000 245.1));
+  --tel-service-27: light-dark(oklch(0.6544 0.0859 42.5), oklch(0.9400 0.0423 83.8));
+  --tel-service-28: light-dark(oklch(0.4180 0.0347 293.8), oklch(0.6692 0.0321 314.0));
+  --tel-service-29: light-dark(oklch(0.5383 0.1272 119.6), oklch(0.8559 0.1650 118.6));
+  --tel-service-30: light-dark(oklch(0.3392 0.0831 55.3), oklch(0.5771 0.1178 92.4));
+  --tel-service-31: light-dark(oklch(0.4711 0.0953 303.9), oklch(0.8026 0.0340 341.0));
+  --tel-service-32: light-dark(oklch(0.4003 0.1355 142.4), oklch(0.6439 0.1242 166.6));
+  --tel-service-33: light-dark(oklch(0.6041 0.0438 273.7), oklch(0.7403 0.1034 322.9));
+  --tel-service-34: light-dark(oklch(0.3432 0.0890 127.7), oklch(0.6449 0.1649 137.3));
+  --tel-service-35: light-dark(oklch(0.5121 0.0278 257.0), oklch(0.8442 0.0806 249.2));
+  --tel-service-36: light-dark(oklch(0.2435 0.0478 230.4), oklch(0.5525 0.0241 215.9));
+  --tel-service-37: light-dark(oklch(0.4590 0.1027 122.9), oklch(0.7200 0.1649 120.7));
+  --tel-service-38: light-dark(oklch(0.2111 0.0476 323.8), oklch(0.5255 0.1106 348.1));
+  --tel-service-39: light-dark(oklch(0.5255 0.0556 134.0), oklch(0.7501 0.0757 136.9));
+  --tel-service-40: light-dark(oklch(0.3324 0.1139 0.0), oklch(0.5165 0.1314 31.7));
+  --tel-service-41: light-dark(oklch(0.6550 0.0819 317.5), oklch(0.9026 0.0595 350.5));
+  --tel-service-42: light-dark(oklch(0.5907 0.1650 135.3), oklch(0.7900 0.1649 136.3));
+  --tel-service-43: light-dark(oklch(0.4807 0.0585 356.4), oklch(0.6723 0.0806 36.3));
+  --tel-service-44: light-dark(oklch(0.2111 0.0372 123.5), oklch(0.5404 0.1648 137.4));
+  --tel-service-45: light-dark(oklch(0.6366 0.1000 187.4), oklch(0.8778 0.1000 200.7));
+  --tel-service-46: light-dark(oklch(0.2818 0.1141 29.4), oklch(0.6006 0.0454 66.7));
+  --tel-service-47: light-dark(oklch(0.5440 0.1305 154.2), oklch(0.7953 0.1184 170.5));
+  --tel-service-48: light-dark(oklch(0.3079 0.0540 185.1), oklch(0.4928 0.0807 201.4));
+  --tel-service-49: light-dark(oklch(0.5668 0.1005 311.9), oklch(0.8301 0.1114 350.7));
+  --tel-service-50: light-dark(oklch(0.3011 0.0908 252.4), oklch(0.5062 0.1000 253.9));
+  --tel-service-51: light-dark(oklch(0.5027 0.1004 87.6), oklch(0.7857 0.1650 103.1));
+  --tel-service-52: light-dark(oklch(0.5211 0.1000 228.5), oklch(0.7396 0.0313 227.3));
+  --tel-service-53: light-dark(oklch(0.5894 0.1206 85.9), oklch(0.9400 0.1391 104.8));
+  --tel-service-54: light-dark(oklch(0.3894 0.0775 169.2), oklch(0.5722 0.1000 184.0));
+  --tel-service-55: light-dark(oklch(0.6519 0.0827 97.0), oklch(0.8863 0.0887 124.5));
+  --tel-service-56: light-dark(oklch(0.3624 0.0167 109.7), oklch(0.5907 0.0987 135.8));
+  --tel-service-57: light-dark(oklch(0.5946 0.0664 356.6), oklch(0.8062 0.1052 33.5));
+  --tel-service-58: light-dark(oklch(0.4292 0.1136 358.9), oklch(0.5805 0.1488 52.2));
+  --tel-service-59: light-dark(oklch(0.5972 0.0897 135.3), oklch(0.8600 0.1466 151.4));
+  --tel-service-60: light-dark(oklch(0.4461 0.0711 208.6), oklch(0.6434 0.0609 202.2));
+  --tel-service-61: light-dark(oklch(0.5303 0.0779 43.3), oklch(0.8017 0.1649 74.5));
+  --tel-service-62: light-dark(oklch(0.6172 0.1000 230.3), oklch(0.9277 0.0431 230.5));
+  --tel-service-63: light-dark(oklch(0.4072 0.0629 34.3), oklch(0.7495 0.0591 62.2));
 }
 .tel [hidden] {
   display: none !important;
