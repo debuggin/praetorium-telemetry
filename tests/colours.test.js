@@ -3,37 +3,58 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { COLOURS, coloursOf } from '../lib/colours.js'
 
-const NAMES = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search', 'nightly.import', 'nightly.thumbnails', 'shop.returns', 'shop.vouchers']
-
-test('a service has the same colour alone, among others and in any order', () => {
-  const alone = new Map(NAMES.map((name) => [name, coloursOf([name]).get(name)]))
-  for (const some of [NAMES, NAMES.toReversed()]) {
-    const all = coloursOf(some)
-    // Only one that would have the colour of another there has the next free one.
-    for (const [name, colour] of all) if (colour !== alone.get(name)) assert.ok([...all].some(([other, its]) => other < name && its === alone.get(name)) || [...alone].some(([other, its]) => other !== name && its === alone.get(name)), name)
-    assert.deepEqual([...coloursOf(NAMES)].sort(), [...all].sort())
+test('a service keeps its colour alone and among others unless two would have the same one', () => {
+  // Stock and search both start at 5. Search comes first by name, even if stock was seen first.
+  const names = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions']
+  const all = coloursOf(names)
+  assert.deepEqual(all, coloursOf(names.toReversed()))
+  for (const name of names) {
+    const own = coloursOf([name]).get(name)
+    if (name === 'shop.stock') {
+      assert.equal(own, all.get('shop.search_suggestions'))
+      assert.equal(all.get(name), 'var(--tel-service-6)')
+    } else assert.equal(all.get(name), own)
   }
 })
-test('no two services that are seen together have the same colour, as long as there are enough', () => {
-  for (let n = 1; n <= COLOURS; n++) assert.equal(new Set(coloursOf(NAMES.slice(0, n)).values()).size, n)
-  assert.equal(coloursOf(Array.from({ length: 30 }, (_, n) => `service ${n}`)).size, 30)
+
+test('64 different names get 64 different colours, then colours repeat', () => {
+  const names = Array.from({ length: 65 }, (_, n) => `service ${n}`)
+  assert.equal(COLOURS, 64)
+  for (const n of [1, 17, 30, 64, 65]) {
+    const all = coloursOf(names.slice(0, n))
+    assert.equal(all.size, n)
+    assert.equal(new Set(all.values()).size, Math.min(n, COLOURS))
+  }
 })
+
 test('names are spread over all colours', () => {
-  const each = Map.groupBy(Array.from({ length: 1000 }, (_, n) => coloursOf([`team-${n % 7}.service-${n}`]).values().next().value), (one) => one)
+  const each = Map.groupBy(Array.from({ length: 100 * COLOURS }, (_, n) => coloursOf([`team-${n % 7}.service-${n}`]).values().next().value), (one) => one)
   assert.equal(each.size, COLOURS)
   assert.ok([...each.values()].every((all) => all.length > 60 && all.length < 145), [...each.values()].map((all) => all.length).join())
 })
-test('the colours are equally light and strong, well apart, and none is near the red or the ember', async () => {
+
+// OKLab coordinates of Praetorium's card, red and ember, in the order of light-dark() in plugin.css.
+const looks = [
+  { card: [0.984761, -0.000479, 0.005367], red: [0.501358, 0.168163, 0.073622], ember: [0.585565, 0.137209, 0.116034], least: 0.03760210117 },
+  { card: [0.196601, 0.001096, -0.003813], red: [0.660458, 0.173430, 0.087283], ember: [0.724725, 0.126463, 0.131131], least: 0.0392706366 },
+]
+const lab = ([l, c, h]) => [l, c * Math.cos(h * Math.PI / 180), c * Math.sin(h * Math.PI / 180)]
+const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]))
+
+test('service colours stay apart, clear of red and ember, and equally quiet on each card', async () => {
   const css = await readFile(new URL('../plugin.css', import.meta.url), 'utf8')
-  const sets = [...css.matchAll(/--tel-service-\d+: light-dark\(oklch\(([\d. ]+)\), oklch\(([\d. ]+)\)\)/g)].map(([, ...both]) => both.map((one) => one.split(' ').map(Number)))
-  assert.equal(sets.length, COLOURS)
-  const point = ([l, c, h]) => [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
-  const apart = (a, b) => Math.hypot(...point(a).map((v, k) => v - point(b)[k]))
-  // The red and the ember of Praetorium in OKLCH.
-  for (const [n, others] of [[0, [[0.507, 0.176, 23], [0.587, 0.184, 41]]], [1, [[0.661, 0.193, 26], [0.733, 0.187, 47]]]]) {
-    const all = sets.map((both) => both[n])
-    assert.equal(new Set(all.map(([l, c]) => `${l} ${c}`)).size, 1)
-    all.forEach((a, k) => all.slice(k + 1).forEach((b) => assert.ok(apart(a, b) >= 0.05, `${a} and ${b}: ${apart(a, b)}`)))
-    for (const other of others) for (const one of all) assert.ok(apart(one, other) > 0.1, `${one} is near ${other}`)
+  const sets = [...css.matchAll(/--tel-service-(\d+): light-dark\(oklch\(([\d. ]+)\), oklch\(([\d. ]+)\)\)/g)]
+  assert.deepEqual(sets.map((one) => Number(one[1])), Array.from({ length: COLOURS }, (_, i) => i))
+  for (const [theme, { card, red, ember, least }] of looks.entries()) {
+    const all = sets.map((one) => lab(one[theme + 2].split(' ').map(Number)))
+    const mean = card.map((_, k) => all.reduce((sum, one) => sum + one[k], 0) / all.length)
+    for (const [i, one] of all.entries()) {
+      const name = `${theme ? 'dark' : 'light'} service ${i}`
+      for (let j = 0; j < i; j++) assert.ok(apart(one, all[j]) >= least, `${name} too close to ${j}`)
+      assert.ok(apart(one, all[(i + 1) % COLOURS]) >= 0.0867, `${name} too close to its neighbour`)
+      assert.ok(apart(one, red) >= 0.1118 && apart(one, ember) >= 0.1118, `${name} too close to a status`)
+      assert.ok(apart(one, card) >= 0.35 && apart(one, card) <= 0.49, `${name} too faint or strong on the card`)
+      assert.ok(apart(one, mean) <= 0.128, `${name} stands out from the rest`)
+    }
   }
 })
