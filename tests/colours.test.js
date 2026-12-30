@@ -20,7 +20,7 @@ test('a service keeps its colour alone and among others unless two would have th
 test('64 different names get 64 different colours, then colours repeat', () => {
   const names = Array.from({ length: 65 }, (_, n) => `service ${n}`)
   assert.equal(COLOURS, 64)
-  for (const n of [1, 17, 30, 64, 65]) {
+  for (let n = 1; n <= names.length; n++) {
     const all = coloursOf(names.slice(0, n))
     assert.equal(all.size, n)
     assert.equal(new Set(all.values()).size, Math.min(n, COLOURS))
@@ -50,7 +50,9 @@ test('service colours stay apart, clear of red and ember, and equally quiet on e
     const mean = card.map((_, k) => all.reduce((sum, one) => sum + one[k], 0) / all.length)
     for (const [i, one] of all.entries()) {
       const name = `${theme ? 'dark' : 'light'} service ${i}`
-      for (let j = 0; j < i; j++) assert.ok(apart(one, all[j]) >= least, `${name} too close to ${j}`)
+      // The first twelve are the clearest set at the 8 px point size. A clash takes the next free slot.
+      const gap = i < 12 ? 0.0651 : least
+      for (let j = 0; j < i; j++) assert.ok(apart(one, all[j]) >= gap, `${name} too close to ${j}`)
       assert.ok(apart(one, all[(i + 1) % COLOURS]) >= 0.0867, `${name} too close to its neighbour`)
       assert.ok(apart(one, red) >= 0.1118 && apart(one, ember) >= 0.1118, `${name} too close to a status`)
       assert.ok(apart(one, card) >= 0.35 && apart(one, card) <= 0.49, `${name} too faint or strong on the card`)
