@@ -239,6 +239,8 @@ test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide
   assert.deepEqual(await asked(), ['metric'])
   await part(page, 'Traces').tap()
   await page.locator('a.tel-line').first().waitFor()
+  // Traces can arrive before the grid's observer has seen the cards leave the screen.
+  await page.waitForFunction(() => !window.asks().includes('metric'))
   assert.deepEqual(await asked(), ['traces'])
   await part(page, 'Logs').tap()
   await page.locator('.tel-log .tel-line').first().waitFor()
