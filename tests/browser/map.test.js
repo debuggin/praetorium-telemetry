@@ -188,21 +188,22 @@ for (const width of [360, 390])
     const boxes = await page.locator('.tel-map-node').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()).sort((a, b) => a.y - b.y))
     boxes.slice(1).forEach((one, n) => assert.ok(one.y >= boxes[n].bottom && one.x === boxes[n].x))
     assert.ok(boxes[0].height >= 36, `${boxes[0].height}`)
-    // The lowest line whose end is in sight. Right before who is called it is alone.
-    const at = await page.evaluate(() => {
-      const { bottom } = document.querySelector('.tel-map-picture').getBoundingClientRect()
-      return [...document.querySelectorAll('.tel-map-line')].map((one) => {
-        const way = one.querySelector('.tel-map-way')
-        const { x, y } = way.getPointAtLength(way.getTotalLength() * 0.97).matrixTransform(way.getScreenCTM())
-        return [x, y]
-      }).filter(([, y]) => y < bottom - 10).sort((a, b) => b[1] - a[1])[0]
-    })
+    // Put the end of the line where the sheet will open, whatever the width of the service names.
+    const call = line(page, 'shop.checkout', 'shop.payments')
+    const [x, y] = await pointOf(call, 0.97)
+    const picture = await page.locator('.tel-map-picture').boundingBox()
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, picture.y + picture.height - 10)
+    await page.mouse.up()
+    const at = await pointOf(call, 0.97)
     await page.touchscreen.tap(...at)
     await still(page)
     const [from, to] = JSON.parse(await page.locator('.tel-map-line[aria-pressed=true]').getAttribute('data-id'))
+    assert.deepEqual([from, to], ['shop.checkout', 'shop.payments'])
     assert.ok((await said(page)).startsWith(`${from} → ${to} `))
     assert.deepEqual(await page.evaluate(cutAtTheSide), [])
-    const [sheet, [, end]] = [await page.locator('.tel-map-about').boundingBox(), await pointOf(line(page, from, to), 0.97)]
+    const [sheet, [, end]] = [await page.locator('.tel-map-about').boundingBox(), await pointOf(call, 0.97)]
     assert.ok(at[1] > sheet.y, 'it was never in the way')
     assert.ok(end < sheet.y, 'the line that is told of is covered')
   }))

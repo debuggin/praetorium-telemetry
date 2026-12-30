@@ -6,6 +6,7 @@ import { log } from './log.js'
 import { live } from './page.js'
 import { errors, metric, progress, services } from './widgets.js'
 
+export { version } from './lib/version.js'
 export const pages = { live: withTrace(live) }
 export const boards = { live: withTrace(board, true) }
 export const widgets = { metric, errors, progress, services }

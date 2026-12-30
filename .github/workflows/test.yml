@@ -1,0 +1,114 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.13.0', latest]
+        platform: &platforms
+          - { os: windows-2025, name: windows-x64 }
+          - { os: ubuntu-24.04, name: linux-x64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+          - { os: macos-26, name: macos-arm64 }
+          - { os: macos-26-intel, name: macos-x64 }
+    runs-on: ${{ matrix.platform.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - &chrome
+        name: Install Chrome where the runner has none
+        if: matrix.platform.name == 'linux-arm64'
+        run: ./node_modules/.bin/playwright-core install chrome
+      - run: npm run test:browser
+      - name: Pack one plugin for all platforms
+        if: &pack matrix.platform.name == 'linux-x64' && matrix.node == 'latest'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(node -p "require('./lib/version.js').version")
+          if [[ -n "$TAG" && "$TAG" != "v$version" ]]; then
+            echo "Expected tag v$version"
+            exit 1
+          fi
+          git archive --prefix=telemetry/ -o "praetorium-telemetry-$version.zip" HEAD -- \
+            LICENSE plugin.toml plugin.css ':(top,glob)*.js' 'lib/*.js'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: *pack
+        with:
+          name: telemetry
+          path: |
+            praetorium-telemetry-*.zip
+            package.json
+            package-lock.json
+            tests/install.js
+          if-no-files-found: error
+          retention-days: 1
+
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: *platforms
+    runs-on: ${{ matrix.platform.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: telemetry
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: latest
+          package-manager-cache: false
+      - run: npm ci
+      - *chrome
+      - name: Fetch and verify Praetorium
+        shell: pwsh
+        run: |
+          $version = '0.1.0'
+          $release = "https://github.com/debuggin/praetorium/releases/download/v$version"
+          $extension = if ($IsWindows) { 'zip' } else { 'tar.gz' }
+          $archive = "praetorium-$version-${{ matrix.platform.name }}.$extension"
+          Invoke-WebRequest "$release/SHA256SUMS" -OutFile SHA256SUMS
+          Invoke-WebRequest "$release/$archive" -OutFile $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
+          if ((Get-Content SHA256SUMS) -notcontains "$hash  $archive") { throw 'Praetorium checksum mismatch' }
+      - name: Install, open the page in Chrome and remove the plugin
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($IsWindows) {
+            Expand-Archive praetorium-*-windows-x64.zip -DestinationPath host
+            $program = 'host/praetorium.exe'
+          } else {
+            mkdir host
+            tar -xzf (Get-Item praetorium-*.tar.gz).Name -C host
+            $program = 'host/praetorium'
+          }
+          $plugin = Get-Item praetorium-telemetry-*.zip
+          Expand-Archive $plugin -DestinationPath data/plugins
+          node tests/install.js $program $plugin.Name
+          Remove-Item -LiteralPath data/plugins/telemetry -Recurse -Force

@@ -1,5 +1,8 @@
 # Telemetry for Praetorium
 
+[![Tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/test.yml)
+[![Apache 2.0 licence](https://img.shields.io/github/license/debuggin/praetorium-telemetry)](LICENSE)
+
 This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page with live telemetry: which services are
 reporting, their metrics, their traces, their logs, and a map of which service calls which. It also has four cards for your boards. The data comes from a
 [GreptimeDB](https://greptime.com) that your programs send OpenTelemetry to, whatever they're written in.
@@ -216,6 +219,11 @@ There's nothing to build. After you've changed a script, reload the page, and af
 Praetorium. With Node 22.13 or newer, `npm test` runs the unit tests. For the browser tests, install Chrome and run
 `npm ci` followed by `npm run test:browser`. How plugins work is in
 Praetorium's [Write a plugin](https://github.com/debuggin/praetorium/blob/main/docs/writing-plugins.md).
+
+To see the installed version, open Praetorium and run `(await import('/plugins/telemetry/plugin.js')).version`
+in the browser console. The version in [`lib/version.js`](lib/version.js) follows [Semantic Versioning](https://semver.org/).
+Before tagging a release, update [`RELEASE.md`](RELEASE.md) and try the matching `vMAJOR.MINOR.PATCH` tag
+with the **Release** workflow on `main`. A manual run tests and packs the files. Only pushing the tag publishes them.
 
 ## License
 

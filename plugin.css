@@ -423,6 +423,7 @@
 .tel-scale {
   display: flex;
   align-items: center;
+  white-space: nowrap;
   gap: 8px;
   min-height: var(--row);
 }
