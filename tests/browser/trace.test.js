@@ -37,7 +37,18 @@ const part = async (page, from, to) => {
   await page.mouse.move(x + width * from, y + 12)
   await page.mouse.down()
   await page.mouse.move(x + width * to, y + 14, { steps: 5 })
+  // Capture the first draw before a scroll event or a store answer can replace it.
+  await page.evaluate(() => {
+    const fall = document.querySelector('.tel-fall')
+    const observer = new MutationObserver(() => {
+      if (!fall.classList.contains('tel-near')) return
+      observer.disconnect()
+      window.firstRows = Array.from(fall.querySelectorAll('.tel-row'), (row) => row.dataset.key ?? row.textContent)
+    })
+    observer.observe(fall, { attributes: true, attributeFilter: ['class'] })
+  })
   await page.mouse.up()
+  return page.evaluate(() => window.firstRows)
 }
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
@@ -234,7 +245,8 @@ test('where the time of a span went adds up, and leads there', () => on(of('chec
   assert.equal(await chosen(page), 'take the money')
 }, ROW))
 test('drawing over the scale of time shows a part of it, one press all of it again', () => on(of('checkout'), DESK, async (page) => {
-  await part(page, 0.62, 0.95)
+  const first = await part(page, 0.62, 0.95)
+  assert.deepEqual(first.slice(0, 3), ['root', 'pay', 'bank'])
   await button(page, 'All of the time ×').waitFor()
   const ticks = await times(page)
   assert.ok(ticks.every((one) => one >= 0.6 && one <= 0.95), ticks.join())
@@ -356,7 +368,8 @@ test('of a large trace only what is unfolded is asked for, and only the rows in 
   assert.ok((await names(page)).some((one) => one.includes('The 5,000 longest of 12,000 are listed')), (await names(page)).join('\n'))
   // In a part of the time that has fewer of them all are there.
   await scrollRows(page, 0)
-  await part(page, 0.5, 0.55)
+  const first = await part(page, 0.5, 0.55)
+  assert.deepEqual(first, ['root', 'write', 'Loading'])
   await button(page, 'All of the time ×').waitFor()
   await scrollRows(page, 0)
   await row(page, 'write a row').waitFor()

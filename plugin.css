@@ -861,6 +861,8 @@ button.tel-key:hover {
 .tel-room {
   position: relative;
   min-width: 0;
+  /* When the list shrinks, the old rows must not extend its scroll range during the next draw. */
+  overflow-y: clip;
 }
 .tel-row {
   position: absolute;

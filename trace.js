@@ -215,10 +215,12 @@ export function trace(element, praetorium, { id, since, at = '', line = '', back
 
   async function shows(from, to) {
     part = from === null ? null : [from, to]
+    // The old group counts belong to the previous range. Mark those levels as loading before drawing.
+    const loading = load.large && load.shows(from, to)
     draw()
     askLogs()
-    if (!load.large) return
-    await load.shows(from, to).catch(wrong)
+    if (!loading) return
+    await loading.catch(wrong)
     settle()
   }
 
