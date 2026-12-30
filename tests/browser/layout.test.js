@@ -194,6 +194,19 @@ const cutAtTheSide = () => {
 }
 for (const width of [360, 390]) {
   const phone = { ...PHONE, viewport: { width, height: 844 } }
+  test(`on a phone ${width} wide Last heard stays on one line after a service falls silent`, () => on('', phone, async (page) => {
+    await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 208_000))
+    await page.evaluate(() => window.grow(1))
+    const time = page.locator('button.tel-service > time').first()
+    assert.match(await time.textContent(), /^3 min/)
+    const lines = await time.evaluate((cell) => {
+      const text = document.createRange()
+      text.selectNodeContents(cell)
+      return text.getClientRects().length
+    })
+    assert.equal(lines, 1)
+    assert.deepEqual(await page.evaluate(cutAtTheSide), [])
+  }))
   for (const show of ['metrics', 'traces', 'logs']) {
     test(`on a phone ${width} wide nothing above the ${show} of a service is cut`, () => on(`service=shop.search_suggestions&show=${show}`, phone, async (page) => {
       assert.deepEqual(await page.evaluate(cutAtTheSide), [])
