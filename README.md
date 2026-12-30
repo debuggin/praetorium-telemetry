@@ -91,7 +91,7 @@ Traces with hundreds of thousands of spans open quickly too, because only the pa
 **A log line.** Click it to get the whole line with all its attributes. If it was written in a trace, there's a picture of that
 trace beside it, with the span and the moment marked. Click the picture to open the trace there.
 
-**The map** shows which service calls which, with the callers on the left. The more calls, the thicker the line. It's red if any of
+**The map** has an arrow from each caller to the service it calls. The more calls, the thicker the line. It's red if any of
 them failed, and the more of them did, the stronger the red. Click a line, and above the map you see how many calls there were, how
 many failed and how long they took. **Show traces** lists the traces with those calls, and **Show failed** only those in which one
 failed. Click a service to get a map of just that one, with those it calls and those that call it.
@@ -99,7 +99,7 @@ failed. Click a service to get a map of just that one, with those it calls and t
 <a href="images/map-dark.webp">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="images/map-light.webp">
-    <img src="images/map-dark.webp" alt="The map of our services: the cook calls the parts that make the game's data, and the data runner calls four of its own. The calls to the navigation are chosen, and all four failed">
+    <img src="images/map-dark.webp" alt="The map shows which services the world server, the cook and the data runner call. Both calls from the cook to navigation failed, and their line is selected">
   </picture>
 </a>
 
