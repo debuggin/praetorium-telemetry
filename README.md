@@ -11,7 +11,7 @@ reporting, their metrics, their traces, their logs, and a map of which service c
   </picture>
 </a>
 
-The pictures here show a shop we made up.
+The pictures here show the programs we build a game server with, on a normal working day.
 
 ## What it shows
 
@@ -50,7 +50,7 @@ a list or have scrolled down in it, it stays put and tells you how many lines ar
 <a href="images/logs-dark.webp">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="images/logs-light.webp">
-    <img src="images/logs-dark.webp" alt="The logs of four services beside each other, each with its number of lines and errors">
+    <img src="images/logs-dark.webp" alt="The logs of three services beside each other, each with its number of lines and errors">
   </picture>
 </a>
 
@@ -61,7 +61,7 @@ lines. Click a value to copy it. It starts with the span where a failure began, 
 <a href="images/trace-dark.webp">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="images/trace-light.webp">
-    <img src="images/trace-dark.webp" alt="A trace of a checkout that failed: its spans over time, and beside them the span where the bank did not answer">
+    <img src="images/trace-dark.webp" alt="A trace of an export with failed spans: its spans over time, and beside them the first that failed, with its attributes">
   </picture>
 </a>
 
@@ -93,7 +93,7 @@ failed. Click a service to get a map of just that one, with those it calls and t
 <a href="images/map-dark.webp">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="images/map-light.webp">
-    <img src="images/map-dark.webp" alt="The map of the shop: the website calls the checkout, which calls payments, stock and mail. The calls to payments are chosen, and some of them failed">
+    <img src="images/map-dark.webp" alt="The map of our services: the cook calls the parts that make the game's data, and the data runner calls three of its own. The calls to the navigation are chosen, and all four failed">
   </picture>
 </a>
 
@@ -184,6 +184,9 @@ service = "nightly.import"
 done = "import.rows.done"
 of = "import.rows.planned"
 ```
+
+Write the path of `token_file` in full, without `~`. Your home folder is `/home/you` on Linux, `/Users/you` on macOS and
+`C:/Users/you` on Windows, with `/` there too.
 
 | Setting | What it is |
 |---|---|
