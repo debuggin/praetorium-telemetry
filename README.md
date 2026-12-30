@@ -1,8 +1,9 @@
 # Telemetry for Praetorium
 
-[![Linux tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux.yml)
-[![Windows tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/windows.yml)
-[![macOS tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml)
+[![Windows x64 tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/windows.yml)
+[![Linux x64 tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-x64.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-x64.yml)
+[![Linux arm64 tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-arm64.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux-arm64.yml)
+[![macOS Intel tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml)
 [![Apache 2.0 licence](https://img.shields.io/github/license/debuggin/praetorium-telemetry)](LICENSE)
 
 This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page with live telemetry: which services are
@@ -139,6 +140,9 @@ put your runs into the settings, as shown below.
 
 You need [Praetorium](https://github.com/debuggin/praetorium), and a GreptimeDB that Praetorium's machine can reach. If your
 Praetorium is too old for this plugin, it says so on the plugin's page. Then update Praetorium first.
+
+The plugin itself needs no building. On a Mac with Apple silicon, [build Praetorium from
+source](https://github.com/debuggin/praetorium#start-it); we don't test the plugin there.
 
 1. Put this repository into the folder `plugins` in [Praetorium's data
    folder](https://github.com/debuggin/praetorium/blob/main/docs/settings.md#the-data-folder), and call its folder

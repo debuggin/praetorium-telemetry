@@ -1,4 +1,4 @@
-name: Linux
+name: Linux x64
 
 on:
   push:
@@ -12,6 +12,4 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
     with:
-      machines: >-
-        [{"os": "ubuntu-24.04", "name": "linux-x64"},
-        {"os": "ubuntu-24.04-arm", "name": "linux-arm64"}]
+      machines: '[{"os": "ubuntu-24.04", "name": "linux-x64"}]'
