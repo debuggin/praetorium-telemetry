@@ -447,6 +447,16 @@ test('service points signal errors and the timeline uses common positions and si
   assert.equal(await rows.count(), 8)
 }))
 
+test('a narrow Services widget leaves both ends of its headings visible', () => on('is=services&services=2', { viewport: { width: 656, height: 370 } }, async (page) => {
+  const clipped = await page.locator('.tel-labels > span:not(.tel-dots)').evaluateAll((labels) => labels.filter((label) => {
+    const text = document.createRange()
+    text.selectNodeContents(label)
+    const { left, right, top } = text.getBoundingClientRect()
+    return [left + 1, right - 1].some((x) => document.elementFromPoint(x, top + 1) !== label)
+  }).map((label) => label.textContent))
+  assert.deepEqual(clipped, [])
+}, '.tel-labels'))
+
 test('the Services widget uses the timeline and opens a service', () => on('is=services', { viewport: { width: 620, height: 370 } }, async (page) => {
   assert.equal(await page.locator('button.tel-service .tel-dots').count(), 8)
   await page.locator('button.tel-service').filter({ hasText: 'shop.stock' }).click()
