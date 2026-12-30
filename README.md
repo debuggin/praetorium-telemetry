@@ -1,7 +1,7 @@
 # Telemetry for Praetorium
 
 This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page with live telemetry: which services are
-reporting, their metrics, their traces and their logs. It also has four cards for your boards. The data comes from a
+reporting, their metrics, their traces, their logs, and a map of which service calls which. It also has four cards for your boards. The data comes from a
 [GreptimeDB](https://greptime.com) that your programs send OpenTelemetry to, whatever they're written in.
 
 <a href="images/page-dark.webp">
@@ -15,8 +15,8 @@ The pictures here show a shop we made up.
 
 ## What it shows
 
-**The page.** On the left you choose a service, or all of them, and what you want to see of it: **Metrics**, **Traces** or
-**Logs**. On a phone, **Services & view** opens those choices. The buttons at the top set the length of time, from 15 minutes to
+**The page.** On the left you choose a service, or all of them, and what you want to see of it: **Metrics**, **Traces**,
+**Logs** or the **Map**. On a phone, **Services & view** opens those choices. The buttons at the top set the length of time, from 15 minutes to
 7 days. To look closer at a moment, drag over it in a curve, and click the time at the top to get back to now. In the menu page
 you can also type a text, and you get the metrics and spans with that in their name and the logs that say it, or the trace with
 that id. New traces and logs come in by themselves.
@@ -84,6 +84,27 @@ Traces with hundreds of thousands of spans open quickly too, because only the pa
 
 **A log line.** Click it to get the whole line with all its attributes. If it was written in a trace, there's a picture of that
 trace beside it, with the span and the moment marked. Click the picture to open the trace there.
+
+**The map** shows which service calls which, with the callers on the left. The more calls, the thicker the line. It's red if any of
+them failed, and the more of them did, the stronger the red. Click a line, and above the map you see how many calls there were, how
+many failed and how long they took. **Show traces** lists the traces with those calls, and **Show failed** only those in which one
+failed. Click a service to get a map of just that one, with those it calls and those that call it.
+
+<a href="images/map-dark.webp">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="images/map-light.webp">
+    <img src="images/map-dark.webp" alt="The map of the shop: the website calls the checkout, which calls payments, stock and mail. The calls to payments are chosen, and some of them failed">
+  </picture>
+</a>
+
+- A call is a span whose parent belongs to another service. A service that calls itself has a small loop at its corner.
+- Where several lines run together, click again to get to the next one.
+- A dashed box is something that sends no spans itself, such as a database or another company's server. It's there when the span
+  that calls it says its name, in an attribute such as `db.system.name` or `server.address`.
+- Drag to move the map, and turn the wheel or use two fingers to zoom. With the keyboard, `Tab` goes from one service to the next,
+  `Enter` opens it, and `0` shows all again.
+- New calls change the lines, but the services stay where they are. **Show all** arranges them afresh.
+- On a phone, the services are below each other, and what you see of a line comes up from the bottom.
 
 **On a board.** The same page can stand beside the cards of a
 [board](https://github.com/debuggin/praetorium/blob/main/docs/boards.md), for a screen you use by finger. Click **Arrange**, then
@@ -174,7 +195,8 @@ the plugin one that can only read.
 
 Every query over your data has a limit. While somebody is looking at the page, it asks every few seconds if the chosen time is
 an hour or less, and less often if it's longer. For the logs, it asks how many lines each service has, and then for the lines
-of the panels you can see.
+of the panels you can see. For the map, it looks up the parent of every span in the chosen time, and it finds parents that began up
+to two days before.
 
 For a histogram, it also reads the step before the chosen time, because many programs send counts that only go up, and it needs
 one to start from. If a count falls, the program was restarted, and the plugin counts from there.
