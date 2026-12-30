@@ -93,7 +93,7 @@ failed. Click a service to get a map of just that one, with those it calls and t
 <a href="images/map-dark.webp">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="images/map-light.webp">
-    <img src="images/map-dark.webp" alt="The map of our services: the cook calls the parts that make the game's data, and the data runner calls three of its own. The calls to the navigation are chosen, and all four failed">
+    <img src="images/map-dark.webp" alt="The map of our services: the cook calls the parts that make the game's data, and the data runner calls four of its own. The calls to the navigation are chosen, and all four failed">
   </picture>
 </a>
 
