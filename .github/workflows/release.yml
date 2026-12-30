@@ -19,6 +19,12 @@ jobs:
     uses: ./.github/workflows/test.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}
+      machines: >-
+        [{"os": "windows-2025", "name": "windows-x64"},
+        {"os": "ubuntu-24.04", "name": "linux-x64"},
+        {"os": "ubuntu-24.04-arm", "name": "linux-arm64"},
+        {"os": "macos-26", "name": "macos-arm64"},
+        {"os": "macos-26-intel", "name": "macos-x64"}]
 
   prepare:
     needs: test

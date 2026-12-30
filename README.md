@@ -1,6 +1,8 @@
 # Telemetry for Praetorium
 
-[![Tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/test.yml)
+[![Linux tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/linux.yml)
+[![Windows tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/windows.yml)
+[![macOS tests on main](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/debuggin/praetorium-telemetry/actions/workflows/macos.yml)
 [![Apache 2.0 licence](https://img.shields.io/github/license/debuggin/praetorium-telemetry)](LICENSE)
 
 This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page with live telemetry: which services are

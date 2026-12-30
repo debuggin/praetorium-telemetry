@@ -1,14 +1,15 @@
 name: Tests
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
   workflow_call:
     inputs:
-      tag:
+      machines:
+        description: JSON list of the machines to test on
         type: string
         required: true
+      tag:
+        description: Version tag that the package must have
+        type: string
 
 permissions:
   contents: read
@@ -20,12 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         node: ['22.13.0', latest]
-        platform: &platforms
-          - { os: windows-2025, name: windows-x64 }
-          - { os: ubuntu-24.04, name: linux-x64 }
-          - { os: ubuntu-24.04-arm, name: linux-arm64 }
-          - { os: macos-26, name: macos-arm64 }
-          - { os: macos-26-intel, name: macos-x64 }
+        platform: &machines ${{ fromJSON(inputs.machines) }}
     runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 15
     steps:
@@ -43,8 +39,20 @@ jobs:
         if: matrix.platform.name == 'linux-arm64'
         run: ./node_modules/.bin/playwright-core install chrome
       - run: npm run test:browser
+
+  pack:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: latest
+          package-manager-cache: false
       - name: Pack one plugin for all platforms
-        if: &pack matrix.platform.name == 'linux-x64' && matrix.node == 'latest'
         env:
           TAG: ${{ inputs.tag }}
         run: |
@@ -56,7 +64,6 @@ jobs:
           git archive --prefix=telemetry/ -o "praetorium-telemetry-$version.zip" HEAD -- \
             LICENSE plugin.toml plugin.css ':(top,glob)*.js' 'lib/*.js'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: *pack
         with:
           name: telemetry
           path: |
@@ -68,11 +75,11 @@ jobs:
           retention-days: 1
 
   install:
-    needs: build
+    needs: [build, pack]
     strategy:
       fail-fast: false
       matrix:
-        platform: *platforms
+        platform: *machines
     runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 10
     steps:
