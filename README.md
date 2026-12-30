@@ -4,10 +4,12 @@ This plugin gives [Praetorium](https://github.com/debuggin/praetorium) a page wi
 reporting, their metrics, their traces and their logs. It also has four cards for your boards. The data comes from a
 [GreptimeDB](https://greptime.com) that your programs send OpenTelemetry to, whatever they're written in.
 
-<a href="images/page-dark.webp"><picture>
-  <source media="(prefers-color-scheme: light)" srcset="images/page-light.webp">
-  <img src="images/page-dark.webp" alt="The page: the services, when each of them sent something, and their metrics">
-</picture></a>
+<a href="images/page-dark.webp">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="images/page-light.webp">
+    <img src="images/page-dark.webp" alt="The page: the services, when each of them sent something, and their metrics">
+  </picture>
+</a>
 
 The pictures here show a shop we made up.
 
@@ -34,28 +36,34 @@ the highest at the top. The hotter a cell, the more measurements fell into that 
 you see the time, the range, how many there were and their share of that step. In the details, the bars beside the map show the
 whole step, and a click or a tap keeps it there.
 
-<a href="images/histogram-dark.webp"><picture>
-  <source media="(prefers-color-scheme: light)" srcset="images/histogram-light.webp">
-  <img src="images/histogram-dark.webp" alt="The details of a histogram: the heat map with one step chosen, and beside it a bar for each range">
-</picture></a>
+<a href="images/histogram-dark.webp">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="images/histogram-light.webp">
+    <img src="images/histogram-dark.webp" alt="The details of a histogram: the heat map with one step chosen, and beside it a bar for each range">
+  </picture>
+</a>
 
 **Logs.** Each service has a panel of its own, with how many lines and errors it wrote in the chosen time. **Stream** puts all
 services together, the newest line first. **Warnings** includes the errors, and **Errors** leaves only those. While you point at
 a list or have scrolled down in it, it stays put and tells you how many lines are new.
 
-<a href="images/logs-dark.webp"><picture>
-  <source media="(prefers-color-scheme: light)" srcset="images/logs-light.webp">
-  <img src="images/logs-dark.webp" alt="The logs of four services beside each other, each with its number of lines and errors">
-</picture></a>
+<a href="images/logs-dark.webp">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="images/logs-light.webp">
+    <img src="images/logs-dark.webp" alt="The logs of four services beside each other, each with its number of lines and errors">
+  </picture>
+</a>
 
 **A trace.** Click a trace and it takes the whole page. On the left are its spans over time, as a tree you can fold, and on the
 right is everything about the span you've chosen: how long it took, where that time went, its attributes, events, links and log
 lines. Click a value to copy it. It starts with the span where a failure began, or with the first span if nothing failed.
 
-<a href="images/trace-dark.webp"><picture>
-  <source media="(prefers-color-scheme: light)" srcset="images/trace-light.webp">
-  <img src="images/trace-dark.webp" alt="A trace of a checkout that failed: its spans over time, and beside them the span where the bank did not answer">
-</picture></a>
+<a href="images/trace-dark.webp">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="images/trace-light.webp">
+    <img src="images/trace-dark.webp" alt="A trace of a checkout that failed: its spans over time, and beside them the span where the bank did not answer">
+  </picture>
+</a>
 
 - The bar of a span is solid while it worked itself and faint while it waited for the spans in it. Each service has a colour of
   its own. A dot on a bar is a log line, a ring is an event, and a red mark at its end is where something went wrong.
@@ -91,10 +99,12 @@ with what you looked at last.
 | Long runs | how far an import, a build or anything else long is, how fast it's going, about how long it still takes, or since when it hasn't moved |
 | Services | the services with their errors, as on the page |
 
-<a href="images/cards-dark.webp"><picture>
-  <source media="(prefers-color-scheme: light)" srcset="images/cards-light.webp">
-  <img src="images/cards-dark.webp" alt="The four cards on a board: the services and when they sent something, the latest errors, one metric as a curve, and how far a long run is">
-</picture></a>
+<a href="images/cards-dark.webp">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="images/cards-light.webp">
+    <img src="images/cards-dark.webp" alt="The four cards on a board: the services and when they sent something, the latest errors, one metric as a curve, and how far a long run is">
+  </picture>
+</a>
 
 For **Long runs**, choose a metric that counts what's done, and then one that says how much there is, or a fixed number. Or
 put your runs into the settings, as shown below.
