@@ -140,7 +140,7 @@ test('a bar is solid where its span worked itself, faint where it waited, and ma
   const bar = await row(page, 'ask the bank').locator('.tel-span-bar').evaluate((one) => one.getBoundingClientRect().toJSON())
   assert.ok(Math.abs((sign.left + sign.width / 2 - bar.left) / bar.width - 90 / 280) < 0.01)
 }, ROW))
-test('64 services have different bars in both looks, each matching its point or ring', () => on(of('checkout', '&at=root'), { viewport: { width: 1920, height: 3600 } }, async (page) => {
+test('64 services have different bars in both looks, each matching its point or ring', () => on(of('checkout', '&at=root'), { viewport: { width: 1920, height: 4100 } }, async (page) => {
   // The shop already has five services in this trace. Make the window tall enough to see all the new rows at once.
   await page.evaluate((began) => window.adds('checkout', Array.from({ length: 59 }, (_, n) => ({
     id: `job${n}`, parent: 'root', name: 'send', service: `worker.${n}`, began, took: 5_000_000, status: 'STATUS_CODE_OK', message: '', attributes: {},
@@ -148,7 +148,8 @@ test('64 services have different bars in both looks, each matching its point or 
   await row(page, 'send').waitFor()
   for (const colorScheme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme })
-    const bars = await page.locator('.tel-row:has(.tel-own)').evaluateAll((rows) => rows.map((row) => {
+    // Find and measure in one turn. A live update can replace the rows between the two.
+    const bars = await page.evaluate(() => [...document.querySelectorAll('.tel-row:has(.tel-own)')].map((row) => {
       const ring = row.querySelector('.tel-ring')
       const mark = ring ? getComputedStyle(ring).borderTopColor : getComputedStyle(row.querySelector('.tel-point')).backgroundColor
       return [row.querySelector('.tel-serv').textContent, mark, getComputedStyle(row.querySelector('.tel-own')).backgroundColor]
