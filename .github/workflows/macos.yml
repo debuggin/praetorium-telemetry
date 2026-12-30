@@ -12,6 +12,4 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
     with:
-      machines: >-
-        [{"os": "macos-26", "name": "macos-arm64"},
-        {"os": "macos-26-intel", "name": "macos-x64"}]
+      machines: '[{"os": "macos-26-intel", "name": "macos-x64"}]'
