@@ -381,6 +381,18 @@ for (const [is, options] of [['board', BOARD['a wide board'][0]], ['page', { ...
   }, '.tel'))
 }
 
+test('Show older adds traces below the finger without counting them as new', () => on('show=traces&entries=301', PHONE, async (page) => {
+  const list = page.locator('.tel-list')
+  const older = list.getByText('Show older')
+  assert.equal(await list.locator('.tel-line').count(), 100)
+  for (const total of [300, 301]) {
+    await older.tap()
+    assert.deepEqual(await list.evaluate((box) => [box.querySelectorAll('.tel-line').length, box.querySelector('.tel-news:not([hidden])')?.textContent]), [total, undefined])
+    assert.ok(await list.evaluate((box) => box.scrollTop > 0))
+  }
+  assert.ok(await older.isHidden())
+}, '.tel-line'))
+
 test('log panels offer older lines only where there are more and read them independently', () => on('show=logs&entries=200&writers=2', { viewport: { width: 1920, height: 720 } }, async (page) => {
   const panels = page.locator('.tel-log')
   assert.equal(await panels.count(), 2)

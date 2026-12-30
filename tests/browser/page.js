@@ -81,7 +81,7 @@ const answers = {
   spans_by_service: () => SERVICES.map((service, n) => ({ service, at: END - 90_000, n: n ? 9 : 3000, errors: n % 3, last: END - n * 60_000 })),
   logs_by_service: () => [],
   metric: (given) => values(METRICS.find((one) => one.table === given.metric), given),
-  traces: () => Array.from({ length: 30 }, (_, n) => ({ id: ['checkout', 'import', 'one'][n] ?? `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
+  traces: ({ limit }) => Array.from({ length: Math.min(limit, Number(entries ?? 30)) }, (_, n) => ({ id: ['checkout', 'import', 'one'][n] ?? `trace${n}`, began: String(BigInt(END - n * 9000) * 1_000_000n), ended: String(BigInt(END - n * 8000) * 1_000_000n), spans: 3 + n, errors: n % 4 ? 0 : 2, name: 'POST /checkout', service: 'shop.web' })),
   log_counts: (given) => [...byService(given)].sort(([a], [b]) => a.localeCompare(b)).map(([service, rows]) => ({ service, n: rows.length, errors: rows.filter((one) => one.grade >= 17).length })),
   log_panels: (given) => [...byService(given).values()].flatMap((rows) => rows.slice(0, given.lines)).slice(0, given.limit),
   logs: (given) => matching(given).slice(0, given.limit),
