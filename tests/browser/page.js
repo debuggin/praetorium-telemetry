@@ -7,7 +7,7 @@ const HOUR = 3_600_000
 const END = Date.now()
 const ALL = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
 /** Name, unit, kind, and how many of the services send it. */
-const { lines, services, writers, entries, named, ...words } = Object.fromEntries(new URLSearchParams(location.search))
+const { lines, services, writers, entries, named, held, ahead, ...words } = Object.fromEntries(new URLSearchParams(location.search))
 /** With `lines` every metric has so many. */
 const SENDERS = lines && [...ALL, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
 /** With `services` only so many report. */
@@ -26,6 +26,11 @@ const METRICS = [
 /** Changes what the store answers: every value is so many times as large. */
 let times = 1
 const asked = new Set()
+/** What is not answered yet: the query `held`, or with `*` all of them, as while nobody sees the page. */
+let holds = held ?? ''
+const kept = new Set()
+const isHeld = (query) => holds === '*' || holds === query
+window.lets = () => ((holds = ''), asked.forEach((again) => again()), kept.forEach((go) => go()))
 /** Which queries go on now. */
 window.asks = () => [...asked].map((again) => again.query)
 /** What was asked once, with its values. */
@@ -82,7 +87,8 @@ window.reads = () => [...asked].filter((one) => one.query === 'log_panels').map(
 const answers = {
   ...traced,
   ...called,
-  clock: () => [{ now: END }],
+  // With `ahead` the store's clock is so many milliseconds ahead of the browser's.
+  clock: () => [{ now: Date.now() + Number(ahead ?? 0) }],
   tables: () => [...METRICS.map((one) => ({ table_name: one.table, table_id: one.id, create_options: semantic(one) })), { table_name: 'opentelemetry_traces' }, { table_name: 'opentelemetry_logs' }, { table_name: 'under', table_id: 0, create_options: 'physical_metric_table=true' }],
   labels: () => [...METRICS, { table: 'under' }].flatMap(({ table }) => ['service_name', 'greptime_value'].map((column_name) => ({ table_name: table, column_name }))),
   metrics_by_service: () => METRICS.flatMap((one) => one.senders.map((service) => ({ service, id: one.id, last: END }))),
@@ -112,13 +118,17 @@ let shown
 const praetorium = {
   words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', touch: words.is === 'board' || !!words.touch || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
   live(query, given, show) {
-    const again = () => (window.slow === query ? setTimeout : queueMicrotask)(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }), 150)
+    const again = () => isHeld(query) || (window.slow === query ? setTimeout : queueMicrotask)(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }), 150)
     again.query = query
     again.given = given
     asked.add(again), again()
     return () => asked.delete(again)
   },
-  ask: async (query, given) => (once.push([query, given]), { rows: answers[query](given) }),
+  async ask(query, given) {
+    once.push([query, given])
+    if (isHeld(query)) await new Promise((go) => kept.add(go))
+    return { rows: answers[query](given) }
+  },
   set(some) {
     for (const [name, value] of Object.entries(some)) value ? (words[name] = value) : delete words[name]
     shown?.change?.()

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { hours, parts, roof } from '../lib/chart.js'
 import { servicesOf } from '../lib/services.js'
-import { between, timeOf } from '../lib/store.js'
+import { aheadOf, between, timeOf } from '../lib/store.js'
 import { lasts, measured, took } from '../lib/words.js'
 
 test('values in the units of OpenTelemetry', () => {
@@ -23,6 +23,19 @@ test('the time that an address speaks of', () => {
   assert.deepEqual(timeOf({ from: '1000', to: '61000' }), { live: false, span: 60, from: 1000, to: 61_000, word: '', says: '' })
   assert.equal(timeOf({ from: '5', to: '1' }).live, true)
   assert.equal(between(0, 60_000, 0).includes('–'), true)
+})
+test('however long a question waited or its answer lay, a clock that is right is not put wrong', () => {
+  const [HOUR, MIN] = [3_600_000, 60_000]
+  // Asked at 0, answered by the store at `at`, and read here at the third time.
+  const ahead = (at, read, other = 0) => aheadOf(at + other, 0, read)
+  assert.equal(ahead(10, 20), 0)
+  assert.equal(ahead(2 * HOUR, 2 * HOUR + 20), 0, 'a question that waited two hours')
+  assert.equal(ahead(10, 2 * HOUR), 0, 'an answer that lay for two hours')
+  // One that is wrong is put right as far as the answer shows, and never beyond that.
+  assert.equal(ahead(10, 20, 5 * MIN), 5 * MIN - 10)
+  assert.equal(ahead(10, 20, -5 * MIN), -5 * MIN + 10)
+  assert.equal(ahead(2 * HOUR, 2 * HOUR + 20, 5 * MIN), 5 * MIN - 20)
+  assert.equal(ahead(2 * HOUR, 2 * HOUR + 20, -5 * MIN), 0)
 })
 test('a scale ends at a round number, and a line has a gap where nothing was told', () => {
   assert.deepEqual([roof(0), roof(0.87), roof(23), roof(3e9, 1024)], [1, 1, 30, 4 * 1024 ** 3])

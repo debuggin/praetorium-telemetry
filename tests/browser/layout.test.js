@@ -234,6 +234,24 @@ for (const width of [360, 390]) {
     assert.deepEqual(await page.evaluate(cutAtTheSide), [])
   }))
 }
+/** How far the page's clock is from the browser's: between these two. */
+const offset = (page) => page.evaluate(async () => {
+  const { now } = await import('/lib/store.js')
+  const [before, is, after] = [Date.now(), now(), Date.now()]
+  return [is - after, is - before]
+})
+for (const ahead of [0, -300_000, 300_000])
+  test(`a page that is seen long after its board was opened has the store's time, ${ahead / 60_000} minutes ahead of the browser's`, () => on(`is=board&held=*&ahead=${ahead}`, BOARD['a wide board'][0], async (page) => {
+    const waited = 1000
+    await page.waitForTimeout(waited)
+    assert.equal(await page.locator('.tel-service').count(), 0)
+    await page.evaluate(() => window.lets())
+    await page.locator('.tel-metric .tel-chart svg').first().waitFor()
+    const [low, high] = await offset(page)
+    // Where both clocks are the same there is nothing to put right, not by a millisecond.
+    if (!ahead) assert.ok(low <= 0 && high >= 0, `${low} to ${high} ms off`)
+    else assert.ok(Math.abs(low - ahead) < waited / 2, `${low} ms off instead of ${ahead}`)
+  }, '.tel-side'))
 test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide board'][0], async (page) => {
   const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts', 'calls'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
   assert.deepEqual(await asked(), ['metric'])
