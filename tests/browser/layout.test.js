@@ -262,15 +262,19 @@ test('without an answer the place of the metrics says that it waits', () => on('
   assert.equal(await page.locator('.tel-metrics').textContent(), 'Waiting for the store to say which metrics report')
 }, '.tel-metrics > *'))
 const SIZE = 'top=process_memory_working_set&metric=process_memory_working_set'
-for (const [name, is, options] of [['the page', 'page', { viewport: { width: 1920, height: 1080 } }], ['a board', 'board', BOARD['a wide board'][0]], ['a phone', 'board', PHONE], ['a card', 'metric', { viewport: { width: 424, height: 330 } }]])
+for (const [name, is, options, both = true] of [['the page', 'page', { viewport: { width: 1920, height: 1080 } }], ['a page with narrow cards', 'page', { viewport: { width: 1480, height: 900 } }, false], ['a board', 'board', BOARD['a wide board'][0]], ['a phone', 'board', PHONE, false], ['a card', 'metric', { viewport: { width: 424, height: 330 } }]])
   test(`on ${name} a value of a service that has ended says how old it is, and one of now does not`, () => on(`is=${is}&${SIZE}`, options, async (page) => {
     const rows = await page.locator('.tel-legend').first().locator('.tel-key').evaluateAll((all) => all.map((row) => {
       const [name, age, value] = ['.cut', 'time', 'b'].map((one) => row.querySelector(one))
-      const [left, right] = [age.getBoundingClientRect(), value.getBoundingClientRect()]
-      return { name: name.textContent, age: age.textContent, value: value.textContent, fits: age.scrollWidth <= Math.ceil(left.width) && left.right <= right.left && right.right <= row.getBoundingClientRect().right + 1 }
+      const seen = [name, age, value].filter((one) => one.textContent && getComputedStyle(one).visibility === 'visible')
+      const ends = seen.map((one) => one.getBoundingClientRect())
+      return { name: name.textContent, age: age.textContent, value: value.textContent, seen: seen.includes(value),
+        fits: ends.every(({ left }, n) => !n || ends[n - 1].right <= left) && ends.at(-1).right <= row.getBoundingClientRect().right + 1, room: name.clientWidth }
     }))
     assert.equal(rows.length, 6)
-    for (const { name, age, value, fits } of rows) {
+    for (const { name, age, value, seen, fits, room } of rows) {
+      assert.equal(seen, both || !age, `${name}: ${value}`)
+      assert.ok(room > 90, `${name} has ${room} px`)
       assert.match(value, /^[\d.]+ [MG]B$/)
       // These two ended 24 minutes ago: see page.js.
       if (['shop.payments', 'nightly.import'].includes(name)) assert.match(age, /^2[45] min ago$/)
