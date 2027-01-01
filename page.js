@@ -46,8 +46,8 @@ export function live(element, praetorium, board = false) {
     told: (all, fresh) => {
       report(all)
       map.services(fresh ? all : null)
-      if (!page.hidden) metrics.draw()
     },
+    reporting: () => page.hidden || metrics.draw(),
   })
   const furtherDown = h('div.tel-further', { hidden: true })
   const metrics = metricGrid(praetorium, it, reports, {

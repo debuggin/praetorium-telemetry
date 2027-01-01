@@ -252,6 +252,15 @@ for (const ahead of [0, -300_000, 300_000])
     if (!ahead) assert.ok(low <= 0 && high >= 0, `${low} to ${high} ms off`)
     else assert.ok(Math.abs(low - ahead) < waited / 2, `${low} ms off instead of ${ahead}`)
   }, '.tel-side'))
+test('metrics come without waiting for the spans, and an empty place says what it waits for', () => on('is=board&held=spans_by_service', BOARD['a wide board'][0], async (page) => {
+  assert.equal(await page.locator('.tel-services').textContent(), 'Waiting for the store to say which services report')
+  await page.evaluate(() => window.lets())
+  await page.locator('button.tel-service').first().waitFor()
+  assert.equal(await page.getByText('Waiting').count(), 0)
+}))
+test('without an answer the place of the metrics says that it waits', () => on('is=board&held=metrics_by_service', BOARD['a wide board'][0], async (page) => {
+  assert.equal(await page.locator('.tel-metrics').textContent(), 'Waiting for the store to say which metrics report')
+}, '.tel-metrics > *'))
 test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide board'][0], async (page) => {
   const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts', 'calls'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
   assert.deepEqual(await asked(), ['metric'])
