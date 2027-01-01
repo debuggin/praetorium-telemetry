@@ -45,7 +45,8 @@ window.grow = (by) => ((times = by), asked.forEach((again) => again()))
 const wave = (n, at) => 0.5 + 0.4 * Math.sin(at / 400_000 + n) + 0.05 * Math.sin(at / 60_000 + 3 * n)
 function values(metric, { service, span }) {
   const step = 30_000
-  return metric.senders.filter((one) => !service || one === service).flatMap((name, n) => {
+  return metric.senders.flatMap((name, n) => {
+    if (service && name !== service) return []
     const all = []
     let sum = 0
     // Some run the whole time, some for a while, and some have stopped long ago.

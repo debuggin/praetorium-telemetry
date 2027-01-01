@@ -261,6 +261,27 @@ test('metrics come without waiting for the spans, and an empty place says what i
 test('without an answer the place of the metrics says that it waits', () => on('is=board&held=metrics_by_service', BOARD['a wide board'][0], async (page) => {
   assert.equal(await page.locator('.tel-metrics').textContent(), 'Waiting for the store to say which metrics report')
 }, '.tel-metrics > *'))
+const SIZE = 'top=process_memory_working_set&metric=process_memory_working_set'
+for (const [name, is, options] of [['the page', 'page', { viewport: { width: 1920, height: 1080 } }], ['a board', 'board', BOARD['a wide board'][0]], ['a phone', 'board', PHONE], ['a card', 'metric', { viewport: { width: 424, height: 330 } }]])
+  test(`on ${name} a value of a service that has ended says how old it is, and one of now does not`, () => on(`is=${is}&${SIZE}`, options, async (page) => {
+    const rows = await page.locator('.tel-legend').first().locator('.tel-key').evaluateAll((all) => all.map((row) => {
+      const [name, age, value] = ['.cut', 'time', 'b'].map((one) => row.querySelector(one))
+      const [left, right] = [age.getBoundingClientRect(), value.getBoundingClientRect()]
+      return { name: name.textContent, age: age.textContent, value: value.textContent, fits: age.scrollWidth <= Math.ceil(left.width) && left.right <= right.left && right.right <= row.getBoundingClientRect().right + 1 }
+    }))
+    assert.equal(rows.length, 6)
+    for (const { name, age, value, fits } of rows) {
+      assert.match(value, /GB$/)
+      // These two ended 24 minutes ago: see page.js.
+      if (['shop.payments', 'nightly.import'].includes(name)) assert.match(age, /^2[45] min ago$/)
+      else assert.equal(age, '', name)
+      assert.ok(fits, `${name}: ${age}, ${value}`)
+    }
+    await level(page)
+  }))
+test('the one value of a card says how old it is', () => on(`is=metric&${SIZE}&service=shop.payments`, { viewport: { width: 424, height: 330 } }, async (page) => {
+  assert.match(await page.locator('.tel-now').textContent(), /^[\d.]+ GB2[45] min ago$/)
+}))
 test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide board'][0], async (page) => {
   const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts', 'calls'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
   assert.deepEqual(await asked(), ['metric'])

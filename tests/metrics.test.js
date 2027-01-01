@@ -22,11 +22,15 @@ test('a declared histogram can omit its sum and its service name', () => {
   assert.equal(histogramOf(sent(false, '', false)).steps.get(second).total, 22)
 })
 test('a gauge is its mean in each step', () => {
-  assert.deepEqual(linesOf({ kind: 'gauge' }, [row(20, 4), row(10, 2)], 1), [{ name: 'shop', points: [[10, 2], [20, 4]] }])
+  assert.deepEqual(linesOf({ kind: 'gauge' }, [row(20, 4), row(10, 2)], 1), [{ name: 'shop', last: 20, points: [[10, 2], [20, 4]] }])
+})
+test('a line says when it was heard last, however long its steps are', () => {
+  const rows = [row(0, 100, { last: 590_000 }), row(600_000, 150, { last: 1_140_000 }), row(600_000, 9, { instance: 'b', last: 900_000 })]
+  for (const kind of ['gauge', 'counter']) assert.equal(linesOf({ kind }, rows, 600)[0].last, 1_140_000)
 })
 test('a counter is what was added in a second, also after it began anew', () => {
   const rows = [row(0, 100), row(10_000, 150), row(20_000, 30), row(30_000, 40)]
-  assert.deepEqual(linesOf({ kind: 'counter' }, rows, 10), [{ name: 'shop', points: [[10_000, 5], [20_000, 3], [30_000, 1]] }])
+  assert.deepEqual(linesOf({ kind: 'counter' }, rows, 10), [{ name: 'shop', last: 30_000, points: [[10_000, 5], [20_000, 3], [30_000, 1]] }])
 })
 test('a step that is not over yet does not look like a fall', () => {
   const rows = [row(0, 100, { last: 9000 }), row(10_000, 150, { last: 19_000 }), row(20_000, 180, { last: 25_000 })]

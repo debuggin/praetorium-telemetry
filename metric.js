@@ -27,9 +27,9 @@ export function metric(element, praetorium) {
   let services = []
   const line = curve(place, it, 'metric', {
     pick: (from, to) => (Object.assign(is, { from, to }), show()),
-    about({ points }) {
-      const [values, end] = [points.map((point) => point[1]), points.at(-1)]
-      return `${valueOf(what, Math.min(...values))} to ${valueOf(what, Math.max(...values))}, last at ${when(end[0], now(), false)}`
+    about({ points, last }) {
+      const values = points.map((point) => point[1])
+      return `${valueOf(what, Math.min(...values))} to ${valueOf(what, Math.max(...values))}, last at ${when(last, now(), false)}`
     },
     told(names) {
       if (!is.service && !is.label) services = names

@@ -445,7 +445,7 @@
 .tel-legend {
   display: grid;
   flex: 0 1 auto;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--name) + var(--value) + 30px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--name) + var(--age, 0ch) + var(--value) + 38px), 1fr));
   grid-auto-rows: minmax(var(--row), auto);
   gap: 0 24px;
   min-height: 0;
@@ -460,7 +460,7 @@
 }
 .tel-key {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) minmax(var(--value), auto);
+  grid-template-columns: 8px minmax(0, 1fr) auto minmax(var(--value), auto);
   align-items: center;
   gap: 0 8px;
   min-width: 0;
@@ -477,6 +477,12 @@ button.tel-key:hover {
   width: 8px;
   height: 8px;
   border-radius: 9px;
+}
+.tel-key > time {
+  white-space: nowrap;
+}
+.tel-then > .tel-key > time {
+  visibility: hidden;
 }
 .tel-key > b {
   font-weight: 400;
@@ -1496,7 +1502,7 @@ button.tel-went:hover,
   .tel .tel-key {
     grid-template-columns: 8px minmax(0, 1fr);
   }
-  .tel-key > b {
+  .tel-key > :is(time, b) {
     display: none;
   }
   .tel-name {
