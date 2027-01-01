@@ -38,8 +38,8 @@ right now.
 
 **A metric.** Click its name to see it larger, choose a service or pin it to a board. A gauge is shown as its mean in each time
 step, and a counter as how much was added per second. You can split both by one of their labels. Beside each service stands its
-last value. If nothing came for more than three minutes, the value is dimmed and you see how old it is. A
-narrow card shows only the age, and you find the value in the details.
+last value. If nothing came for more than three minutes, the value is dimmed and you see how old it is. A narrow card shows only
+the age, and you find the value in the details.
 
 **A histogram** is a heat map. Time goes from left to right, and each row is one of the ranges that your program counts in, with
 the highest at the top. The hotter a cell, the more measurements fell into that range at that time. Point at a cell or tap it, and
