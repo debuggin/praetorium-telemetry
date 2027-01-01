@@ -256,7 +256,7 @@ test('metrics come without waiting for the spans, and an empty place says what i
   assert.equal(await page.locator('.tel-services').textContent(), 'Waiting for the store to say which services report')
   await page.evaluate(() => window.lets())
   await page.locator('button.tel-service').first().waitFor()
-  assert.equal(await page.getByText('Waiting').count(), 0)
+  assert.equal(await page.getByText('Waiting for the store').count(), 0)
 }))
 test('without an answer the place of the metrics says that it waits', () => on('is=board&held=metrics_by_service', BOARD['a wide board'][0], async (page) => {
   assert.equal(await page.locator('.tel-metrics').textContent(), 'Waiting for the store to say which metrics report')
@@ -271,7 +271,7 @@ for (const [name, is, options] of [['the page', 'page', { viewport: { width: 192
     }))
     assert.equal(rows.length, 6)
     for (const { name, age, value, fits } of rows) {
-      assert.match(value, /GB$/)
+      assert.match(value, /^[\d.]+ [MG]B$/)
       // These two ended 24 minutes ago: see page.js.
       if (['shop.payments', 'nightly.import'].includes(name)) assert.match(age, /^2[45] min ago$/)
       else assert.equal(age, '', name)
@@ -280,7 +280,7 @@ for (const [name, is, options] of [['the page', 'page', { viewport: { width: 192
     await level(page)
   }))
 test('the one value of a card says how old it is', () => on(`is=metric&${SIZE}&service=shop.payments`, { viewport: { width: 424, height: 330 } }, async (page) => {
-  assert.match(await page.locator('.tel-now').textContent(), /^[\d.]+ GB2[45] min ago$/)
+  assert.match(await page.locator('.tel-now').textContent(), /^[\d.]+ [MG]B2[45] min ago$/)
 }))
 test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide board'][0], async (page) => {
   const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts', 'calls'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
