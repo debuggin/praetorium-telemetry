@@ -275,7 +275,7 @@ for (const [name, is, options, both = true] of [['the page', 'page', { viewport:
     for (const { name, age, value, seen, fits, room } of rows) {
       assert.equal(seen, both || !age, `${name}: ${value}`)
       assert.ok(room > 90, `${name} has ${room} px`)
-      assert.match(value, /^[\d.]+ [MG]B$/)
+      assert.match(value, /^[\d.,]+ [MG]B$/)
       // These two ended 24 minutes ago: see page.js.
       if (['shop.payments', 'nightly.import'].includes(name)) assert.match(age, /^2[45] min ago$/)
       else assert.equal(age, '', name)
@@ -284,7 +284,7 @@ for (const [name, is, options, both = true] of [['the page', 'page', { viewport:
     await level(page)
   }))
 test('the one value of a card says how old it is', () => on(`is=metric&${SIZE}&service=shop.payments`, { viewport: { width: 424, height: 330 } }, async (page) => {
-  assert.match(await page.locator('.tel-now').textContent(), /^[\d.]+ [MG]B2[45] min ago$/)
+  assert.match(await page.locator('.tel-now').textContent(), /^[\d.,]+ [MG]B2[45] min ago$/)
 }))
 test('of what is not shown nothing is asked', () => on('is=board', BOARD['a wide board'][0], async (page) => {
   const asked = () => page.evaluate(() => window.asks().filter((one) => ['metric', 'traces', 'logs', 'log_panels', 'log_counts', 'calls'].includes(one)).filter((one, n, all) => all.indexOf(one) === n))
