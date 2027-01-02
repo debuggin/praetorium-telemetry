@@ -321,7 +321,7 @@ export function trace(element, praetorium, { id, since, at = '', line = '', back
       load.reach([...new Set(rows.map((one) => one.span).filter(Boolean))]).then(drawLines, wrong)
       drawLines()
       drawTools()
-    }, () => {})
+    })
   }
   const lineKey = (one) => `${one.at} ${one.span ?? ''}`
   /** Of a single span what happened within it stands among its lines of the log. */

@@ -551,3 +551,64 @@ test('the Services widget uses the timeline and opens a service', () => on('is=s
   await page.locator('button.tel-service').filter({ hasText: 'shop.stock' }).click()
   assert.match(page.url(), /#live\?service=shop.stock$/)
 }, '.tel-services'))
+
+const AWAY = '.tel-away:not([hidden])'
+const card = (page, table) => page.locator(`.tel-place[data-table="${table}"]`)
+for (const is of ['page', 'board']) {
+  const TOP = `is=${is}&top=vram,process_cpu_utilization,process_thread_count`
+  const WIDE = { viewport: { width: 1920, height: 720 } }
+  test(`on the ${is} a metric without a service name is drawn, its service as no name`, () => on(`${TOP}&unnamed=1`, WIDE, async (page) => {
+    await card(page, 'vram').locator('.tel-chart svg').waitFor()
+    await charts(page)
+    assert.match(await card(page, 'vram').locator('.tel-legend').textContent(), /^no name/)
+    assert.equal(await page.locator(`${AWAY}, .tel-nothing`).count(), 0)
+    await level(page)
+  }, '.tel-place'))
+  test(`on the ${is} a metric whose query is refused says so by its name, and all others stand`, () => on(`${TOP}&refused=process_cpu_utilization`, WIDE, async (page) => {
+    const bad = card(page, 'process_cpu_utilization')
+    const says = 'No answer for process.cpu.utilization. store: Table is locked'
+    await bad.getByRole('alert').waitFor()
+    assert.equal(await bad.getByRole('alert').textContent(), says)
+    await card(page, 'process_thread_count').locator('.tel-chart svg').waitFor()
+    assert.equal(await page.locator(AWAY).count(), 0)
+    // It comes by itself when it is answered, and a curve that was there doesn't stand for values that no longer come.
+    await page.evaluate(() => window.refuses(''))
+    await bad.locator('.tel-chart svg').waitFor()
+    assert.equal(await page.locator('.tel-nothing').count(), 0)
+    await page.evaluate(() => window.refuses('process_cpu_utilization'))
+    await bad.getByRole('alert').waitFor()
+    assert.equal(await bad.locator('.tel-curve').isVisible(), false)
+  }, '.tel-place'))
+  test(`on the ${is} the store is said to be away only when nothing comes back, and the curves stay`, () => on(TOP, WIDE, async (page) => {
+    await charts(page)
+    const drawn = () => page.locator('.tel-curve:visible svg').count()
+    const before = await drawn()
+    await page.evaluate(() => window.goes(true))
+    await page.locator(AWAY).waitFor()
+    assert.match(await page.locator(AWAY).textContent(), /^The store does not answer, .*connection refused$/)
+    assert.equal(await drawn(), before)
+    await page.evaluate(() => window.goes(false))
+    await page.locator(AWAY).waitFor({ state: 'detached' })
+    await page.evaluate(() => window.refuses('spans_by_service'))
+    await page.locator(AWAY).waitFor()
+    assert.equal(await page.locator(AWAY).textContent(), 'No answer for spans_by_service. store: Table is locked')
+    assert.equal(await page.locator('.tel-off').count(), 0)
+  }))
+}
+const CARD = { viewport: { width: 424, height: 330 } }
+test('the card of a metric without a service name shows its curve and value', () => on('is=metric&metric=vram&unnamed=1', CARD, async (page) => {
+  assert.match(await page.locator('.tel-now').textContent(), /^[\d.,]+ [MG]B/)
+  assert.equal(await page.locator(AWAY).count(), 0)
+}))
+test('the card of a metric whose query is refused says so by its name', () => on('is=metric&metric=vram&unnamed=1&refused=vram', CARD, async (page) => {
+  assert.equal(await page.getByRole('alert').textContent(), 'No answer for vram. store: Table is locked')
+  assert.equal(await page.locator('.tel-now').textContent(), '')
+}, '.tel-nothing'))
+test('the details of a metric without a service name show its curve and offer no service', () => on('is=details&id=vram&unnamed=1', CARD, async (page) => {
+  assert.match(await page.locator('.tel-legend').textContent(), /^no name/)
+  assert.equal(await page.getByLabel('Service', { exact: true }).count(), 0)
+}))
+test('a long run whose query is refused says so, and the others stand', () => on('is=progress&runs=vram,nightly_rows_written&unnamed=1&refused=vram', CARD, async (page) => {
+  assert.match(await page.locator('.tel-run').first().textContent(), /No answer for vram\. store: Table is locked$/)
+  assert.equal(await page.getByRole('progressbar').count(), 1)
+}, '.tel-run'))

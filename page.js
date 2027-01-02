@@ -88,13 +88,13 @@ export function live(element, praetorium, board = false) {
   }
   const asked = () => JSON.stringify(['show', 'last', 'from', 'to', 'service', 'text', 'logs', 'level', 'caller', 'called', 'named', 'failed'].map(word))
   let nowhere = null
-  it.onAway((message) => {
+  it.onAway((message, gone) => {
     away.hidden = !message
-    put(away, message ? ['The store does not answer, so nothing new comes in. The page goes on by itself when it is back. ', h('span.quiet.small', message)] : null)
-    rest.classList.toggle('tel-off', !!message)
+    put(away, gone ? ['The store does not answer, so nothing new comes in. The page goes on by itself when it is back. ', h('span.quiet.small', message)] : message)
+    rest.classList.toggle('tel-off', !!gone)
     nowhere?.remove()
     nowhere = null
-    if (message && !it.knows) page.append((nowhere = nothing('Nothing to show until the store answers', true)))
+    if (gone && !it.knows) page.append((nowhere = nothing('Nothing to show until the store answers', true)))
   })
   drawBar()
   let looked = asked()

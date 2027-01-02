@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { find, groupsOf, histogramOf, linesOf, metricsOf, physicalOf, runOf, stepFor } from '../lib/metrics.js'
-import { first, second, sent } from './histogram.js'
+import { first, second, sent, unnamed } from './histogram.js'
 
 const options = (type, more = '') => `greptime.semantic.metric.original_name=shop.${type} greptime.semantic.metric.type=${type} ${more}on_physical_table=under`
 const row = (at, value, more = {}) => ({ at, first: at, last: at, service: 'shop', label: 'shop', instance: 'shop', mean: value, most: value, total: value, ...more })
@@ -20,6 +20,15 @@ test('a declared histogram can omit its sum and its service name', () => {
   const all = metricsOf(tables, tables.map(({ table_name }) => ({ table_name, column_name: 'greptime_value' })))
   assert.deepEqual(all.map(({ table, kind, service }) => [table, kind, service]), [['h_bucket', 'histogram', null]])
   assert.equal(histogramOf(sent(false, '', false)).steps.get(second).total, 22)
+})
+test('a metric without a service name has its values under no name, whole and split by a label', () => {
+  const columns = ['greptime_value', 'view'].map((column_name) => ({ table_name: 'vram_bytes', column_name }))
+  const [metric] = metricsOf([{ table_name: 'vram_bytes', table_id: 1, create_options: 'on_physical_table=under' }], columns)
+  const lines = (label) => linesOf(metric, unnamed(metric, { label }), 30)
+  assert.deepEqual(lines(''), [{ name: 'no name', last: second, points: [[first, 3], [second, 6]] }])
+  assert.deepEqual(lines('view').map(({ name, points }) => [name, points]), [['no name list', [[first, 4]]], ['no name map', [[first, 2], [second, 6]]]])
+  // In a table that has the column, a program may still leave it empty.
+  assert.equal(linesOf({ kind: 'gauge' }, [row(0, 1, { service: null, label: null })], 1)[0].name, 'no name')
 })
 test('a gauge is its mean in each step', () => {
   assert.deepEqual(linesOf({ kind: 'gauge' }, [row(20, 4), row(10, 2)], 1), [{ name: 'shop', last: 20, points: [[10, 2], [20, 4]] }])

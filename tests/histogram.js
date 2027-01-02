@@ -1,4 +1,4 @@
-// Run the plugin's window functions and grouping in memory. Times are milliseconds.
+// Run the plugin's queries for metrics in memory. Times are milliseconds.
 // SQLite reads 1e999 as infinity where GreptimeDB also accepts 'inf'.
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
@@ -9,11 +9,34 @@ export const to = from + 3_600_000
 export const first = from + 900_000
 export const second = from + 1_800_000
 
-export function sent(delta, service = '', named = true) {
+function opened() {
   const db = new DatabaseSync(':memory:')
   db.function('date_bin', (ms, at) => Math.floor(at / ms) * ms)
   db.function('to_timestamp_millis', (at) => at)
   db.function('now', () => to)
+  return db
+}
+function asked(db, query, values) {
+  const sql = readFileSync(new URL('../plugin.toml', import.meta.url), 'utf8').split(`[queries.${query}]`)[1].split('"""')[1].replaceAll("INTERVAL '1 hour'", '3600000')
+  const rows = db.prepare(sql.replaceAll(/{{(\w+)}}/g, (_, key) => {
+    if (key === 'service') return `'${values.service}'`
+    if (key === 'span' || key === 'step') return values[key] * 1000
+    return values[key]
+  })).all()
+  db.close()
+  return rows
+}
+
+/** The rows of a gauge that two programs sent without saying who they are, each with its own `view`. */
+export function unnamed(metric, more) {
+  const db = opened()
+  db.exec(`CREATE TABLE ${metric.table} (greptime_timestamp INTEGER, view TEXT, greptime_value REAL)`)
+  db.exec(`INSERT INTO ${metric.table} VALUES (${first}, 'map', 2), (${first}, 'list', 4), (${second}, 'map', 6)`)
+  return asked(db, 'metric', valuesOf(metric, { from, to, step: 30, span: 3600, ...more }))
+}
+
+export function sent(delta, service = '', named = true) {
+  const db = opened()
   db.exec('CREATE TABLE duration_bucket (greptime_timestamp INTEGER, service_name TEXT, instance TEXT, le TEXT, greptime_value REAL)')
   const add = db.prepare('INSERT INTO duration_bucket VALUES (?, ?, ?, ?, ?)')
   const sample = (time, instance, counts) => {
@@ -31,12 +54,5 @@ export function sent(delta, service = '', named = true) {
   sample(second + 30_000, 'a', delta ? [0, 0, 0] : [3, 7, 8])
   const metric = { table: 'duration_bucket', service: named ? 'service_name' : null, instance: 'instance', kind: 'histogram', delta }
   const values = valuesOf(metric, { service, from, to, step: 30, span: 3600 })
-  const sql = readFileSync(new URL('../plugin.toml', import.meta.url), 'utf8').split('[queries.histogram]')[1].split('"""')[1]
-  const rows = db.prepare(sql.replaceAll(/{{(\w+)}}/g, (_, key) => {
-    if (key === 'service') return `'${values.service}'`
-    if (key === 'span' || key === 'step') return values[key] * 1000
-    return values[key]
-  })).all()
-  db.close()
-  return rows
+  return asked(db, 'histogram', values)
 }

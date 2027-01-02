@@ -7,7 +7,7 @@ const HOUR = 3_600_000
 const END = Date.now()
 const ALL = ['shop.web', 'shop.checkout', 'shop.stock', 'shop.payments', 'shop.mail', 'shop.search_suggestions', 'nightly.import', 'nightly.catalogue_thumbnails']
 /** Name, unit, kind, and how many of the services send it. */
-const { lines, services, writers, entries, named, held, ahead, ...words } = Object.fromEntries(new URLSearchParams(location.search))
+const { lines, services, writers, unnamed, refused, entries, named, held, ahead, ...words } = Object.fromEntries(new URLSearchParams(location.search))
 /** With `lines` every metric has so many. */
 const SENDERS = lines && [...ALL, 'shop.returns', 'shop.vouchers', 'shop.newsletter', 'shop.reviews'].slice(0, Number(lines))
 /** With `services` only so many report. */
@@ -23,6 +23,20 @@ const METRICS = [
   const [name, unit] = one.split('|')
   return { name, unit, kind, id: id + 1, table: name.replaceAll('.', '_'), senders: SENDERS || (services ? SERVICES : ALL.slice(8 - senders)) }
 })
+// With `unnamed` a program sends a metric without saying who it is, so its table has no column for a service.
+if (unnamed) METRICS.push({ name: 'vram', unit: 'By', kind: 'gauge', id: 98, table: 'vram', senders: [null] })
+/** Why a question gets no answer, in Praetorium's words: with `refused` the store refuses that query, or the query for that metric. */
+let gone = false
+window.goes = (now) => ((gone = now), asked.forEach((again) => again()))
+window.refuses = (now) => ((refuses = now), asked.forEach((again) => again()))
+let refuses = refused
+function wrongWith(query, { metric, service_column, label, instance } = {}) {
+  if (gone) return 'store does not answer at http://127.0.0.1:4000/v1/sql?db=public: connection refused'
+  if (refuses && [query, metric].includes(refuses)) return 'store: Table is locked'
+  // A time is no text: GreptimeDB refuses to compare them.
+  if (metric && [service_column, label, instance].includes('greptime_timestamp')) return 'store: Failed to parse a string into Timestamp, raw string: '
+  return ''
+}
 /** Changes what the store answers: every value is so many times as large. */
 let times = 1
 const asked = new Set()
@@ -55,7 +69,7 @@ function values(metric, { service, span }) {
       if ((n % 3 === 1 && part < 0.4) || (n % 3 === 2 && part > 0.2 && part < 0.6)) continue
       const size = (metric.unit === 'By' ? 3e9 : metric.unit === '1' ? 1 / times : 40) * times
       const value = metric.kind === 'counter' ? (sum += size * wave(n, at)) : size * wave(n, at)
-      all.push({ at, service: name, label: name, instance: name, mean: value, most: value, total: value, first: at, last: at })
+      all.push({ at, service: name ?? '', label: name ?? '', instance: name ?? '', mean: value, most: value, total: value, first: at, last: at })
     }
     return all
   })
@@ -91,7 +105,7 @@ const answers = {
   // With `ahead` the store's clock is so many milliseconds ahead of the browser's.
   clock: () => [{ now: Date.now() + Number(ahead ?? 0) }],
   tables: () => [...METRICS.map((one) => ({ table_name: one.table, table_id: one.id, create_options: semantic(one) })), { table_name: 'opentelemetry_traces' }, { table_name: 'opentelemetry_logs' }, { table_name: 'under', table_id: 0, create_options: 'physical_metric_table=true' }],
-  labels: () => [...METRICS, { table: 'under' }].flatMap(({ table }) => ['service_name', 'greptime_value'].map((column_name) => ({ table_name: table, column_name }))),
+  labels: () => [...METRICS, { table: 'under' }].flatMap(({ table, senders }) => [...(senders?.[0] === null ? [] : ['service_name']), 'greptime_value'].map((column_name) => ({ table_name: table, column_name }))),
   metrics_by_service: () => METRICS.flatMap((one) => one.senders.map((service) => ({ service, id: one.id, last: END }))),
   // One sent nothing for a day.
   spans_by_service: ({ span }) => [...SERVICES, ...(span > 86_400 ? ['shop.archive'] : [])].map((service, n) => ({ service, at: END - 90_000, n: n ? 9 : 3000, errors: n % 3, last: END - n * 60_000 })),
@@ -117,9 +131,17 @@ if (window.histogram) {
 
 let shown
 const praetorium = {
-  words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', touch: words.is === 'board' || !!words.touch || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
-  live(query, given, show) {
-    const again = () => isHeld(query) || (window.slow === query ? setTimeout : queueMicrotask)(() => asked.has(again) && show({ rows: answers[query]?.(given) ?? [] }), 150)
+  words, id: words.id, settings: { top: words.top ? words.top.split(',') : [], runs: words.runs ? words.runs.split(',').map((done) => ({ done, of: 1e9 })) : [], traces: 'opentelemetry_traces', logs: 'opentelemetry_logs' }, theme: 'dark', touch: words.is === 'board' || !!words.touch || matchMedia('(pointer: coarse)').matches, pins: true, sets: true,
+  live(query, given, show, wrong) {
+    let was = ''
+    const again = () => isHeld(query) || (window.slow === query ? setTimeout : queueMicrotask)(() => {
+      if (!asked.has(again)) return
+      const is = wrongWith(query, given)
+      if (!is) show({ rows: answers[query]?.(given) ?? [] })
+      // The same fault is told once.
+      else if (is !== was) wrong(is)
+      was = is
+    }, 150)
     again.query = query
     again.given = given
     asked.add(again), again()
@@ -128,6 +150,8 @@ const praetorium = {
   async ask(query, given) {
     once.push([query, given])
     if (isHeld(query)) await new Promise((go) => kept.add(go))
+    const wrong = wrongWith(query, given)
+    if (wrong) throw new Error(wrong)
     return { rows: answers[query](given) }
   },
   set(some) {

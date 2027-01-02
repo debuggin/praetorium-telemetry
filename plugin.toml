@@ -125,7 +125,7 @@ LIMIT 50000"""
 
 [queries.metric]
 # One value for each step of time, service, label and instance; `service_column`, `label` and `instance` are columns of the
-# metric, and the same one may be given for all of them.
+# metric, and the same one may be given for all of them. One that the metric hasn't is asked for as __unnamed.
 source = "store"
 every = 3
 values = { metric = "name", service_column = "name", label = "name", instance = "name", service = "text", span = "span", from = "number", to = "number", step = "span", limit = "number" }
@@ -133,7 +133,7 @@ sql = """
 SELECT CAST(date_bin({{step}}, greptime_timestamp) AS BIGINT) AS at, {{service_column}} AS service, {{label}} AS label,
   {{instance}} AS instance, avg(greptime_value) AS mean, max(greptime_value) AS most, sum(greptime_value) AS total,
   CAST(min(greptime_timestamp) AS BIGINT) AS first, CAST(max(greptime_timestamp) AS BIGINT) AS last
-FROM {{metric}}
+FROM (SELECT *, '' AS __unnamed FROM {{metric}}) AS source
 WHERE greptime_timestamp > CASE WHEN {{from}} = 0 THEN now() - {{span}} ELSE to_timestamp_millis({{from}}) END
   AND greptime_timestamp <= CASE WHEN {{to}} = 0 THEN now() + INTERVAL '1 hour' ELSE to_timestamp_millis({{to}}) END
   AND ({{service}} = '' OR {{service_column}} = {{service}})

@@ -5,12 +5,12 @@ import { logKey, logRow } from './lib/lines.js'
 import { runOf, valuesOf } from './lib/metrics.js'
 import { services as listed } from './lib/services.js'
 import { now, store, timeOf } from './lib/store.js'
-import { count, large, lasts, when } from './lib/words.js'
+import { count, large, lasts, noAnswer, when } from './lib/words.js'
 
 /** A card is small, so its lines are as large as a finger needs them only where nothing else is there to point with. */
 const FINGER = matchMedia('(pointer: coarse)').matches
 
-/** Says over what the card shows that the store is away. What was there stays. */
+/** Says over what the card shows that the store is away, or what of it has no answer. What was there stays. */
 function awayOn(it, box) {
   const away = h('p.tel-away', { role: 'alert', hidden: true })
   box.append(away)
@@ -149,14 +149,14 @@ export function progress(element, praetorium) {
       chooser(list, metrics.filter((one) => one.kind !== 'histogram' && one !== chosen), 'Of how much? A metric that says it, or a number', (one) => (one.table.startsWith(near) ? 2 : 0) + (/(planned|total|expected|limit|size)$/.test(one.table) ? 1 : 0), (of) => praetorium.set({ done: chosen.table, of: of.table }), number)
     })
   }
-  const has = runs.map(() => ({ done: null, of: null }))
+  const has = runs.map(() => ({ done: null, of: null, wrong: {} }))
   function show() {
     const at = now()
     const all = runs.map((one, n) => ({ n, name: one.name || one.service || one.done, one, ...has[n], run: has[n].done && has[n].of !== null ? runOf(has[n].done, has[n].of, at, { step: STEP }) : null }))
-    if (has.some((one) => !one.done && !one.missing)) return
-    fill(list, all, (one) => one.n, ({ name, one, run, missing }) => {
+    if (has.some((one) => !one.done && !one.missing && !one.wrong.done)) return
+    fill(list, all, (one) => one.n, ({ name, one, run, missing, wrong }) => {
       const metric = it.knows.metric(one.done)
-      if (!run) return h('div.tel-run', runs.length > 1 ? h('h3', name) : null, h('p.quiet', missing ? `The store has no metric ${missing}` : 'It did not run in the last 24 hours'))
+      if (!run) return h('div.tel-run', runs.length > 1 ? h('h3', name) : null, h('p.quiet', wrong.done ?? wrong.of ?? (missing ? `The store has no metric ${missing}` : 'It did not run in the last 24 hours')))
       const share = run.of === 1 || run.of === 100
       const unit = (metric.unit ?? '').replace(/[{}]/g, '')
       const what = unit && !['1', 'By', '%'].includes(unit) ? ` ${unit}s` : ''
@@ -169,7 +169,7 @@ export function progress(element, praetorium) {
           run.state === 'live' && run.speed && !share ? h('span', `${large(run.speed >= 1 ? run.speed : run.speed * 60)}${what} a ${run.speed >= 1 ? 'second' : 'minute'}`) : null,
           run.state === 'live' && run.last - run.moved > 120_000 ? h('span.tel-left', `unchanged for ${lasts(run.last - run.moved)}`) : null,
           run.left !== null ? h('span.tel-left', `about ${lasts(run.left)} left`) : null))
-    }, (one) => JSON.stringify([one.run, one.missing, Math.floor(at / 60_000)]))
+    }, (one) => JSON.stringify([one.run, one.missing, one.wrong, Math.floor(at / 60_000)]))
   }
   it.know((knows) => {
     runs.forEach((one, n) => {
@@ -180,7 +180,8 @@ export function progress(element, praetorium) {
         const metric = knows.metric(name)
         if (!metric) return void (part === 'done' ? (has[n].missing = name) : (has[n].of = []))
         has[n].missing = undefined
-        it.live(`${part} ${n}`, 'metric', valuesOf({ ...metric, instance: null }, { service: one.service ?? '', span: SPAN, step: STEP, limit: 20_000 }), ({ rows }) => ((has[n][part] = rows), show()))
+        it.live(`${part} ${n}`, 'metric', valuesOf({ ...metric, instance: null }, { service: one.service ?? '', span: SPAN, step: STEP, limit: 20_000 }), ({ rows }) => ((has[n][part] = rows), delete has[n].wrong[part], show()),
+          (message, gone) => gone || ((has[n][part] = null), (has[n].wrong[part] = noAnswer(metric.name, message)), show()))
       }
       ask('done', one.done)
       ask('of', one.of === undefined ? undefined : String(one.of))
